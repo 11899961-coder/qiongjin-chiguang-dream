@@ -1716,3 +1716,7 @@ body.in-garage > header {display:none}
   #achievement-gallery header {align-items:flex-start;gap:12px}
   #achievement-gallery-back {padding:10px 12px}
 }
+
+.home-background-setting {display:grid;gap:10px}
+#home-background-map {width:100%;min-width:0;padding:10px 12px;border:1px solid #a9c5ee60;border-radius:7px;background:#17273e;color:#edf4ff;font:inherit;cursor:pointer}
+#home-background-map:focus-visible {outline:2px solid #b5d9ff;outline-offset:2px}

@@ -941,7 +941,7 @@ el("nitro-reset").onclick=()=>{
 el("game-reset").onclick=()=>confirmReset("重置游戏会清空主线和关卡记录、金币、引擎、保底及全部车辆养成。",()=>{
   const keys=[garageSaveKey,"apex-circuit-dream-v1","apex-mainline-progress","apex-mainline-finished",
     achievementSaveKey,"apex-engine-unlocked",onboardingKey,"apex-chapter-two","apex-story-language","apex-short-mainline",
-    "apex-turbo-mode","apex-assist-driving","apex-simple-graphics","apex-device-mode","apex-dream-muted"];
+    "apex-home-background","apex-turbo-mode","apex-assist-driving","apex-simple-graphics","apex-device-mode","apex-dream-muted"];
   try {
     for(const key of keys) localStorage.removeItem(key);
   } catch {
@@ -1221,7 +1221,28 @@ const raceDrivers=[
 ];
 
 const raceMapPool=[...selectableMaps];
-const homePreviewMaps=[...new Set([...careerOrder,...raceMapPool])];
+const homePreviewMaps=selectableMaps.filter(index=>index!==errorWorld && index!==7);
+let homeBackgroundMap=0;
+try {
+  const savedBackground=localStorage.getItem("apex-home-background");
+  const index=Number(savedBackground);
+  if(savedBackground!==null && homePreviewMaps.includes(index)) homeBackgroundMap=index;
+} catch {}
+const homeBackgroundSelect=el("home-background-map");
+homeBackgroundSelect.replaceChildren(...homePreviewMaps.map(index=>{
+  const option=document.createElement("option");
+  option.value=String(index);
+  option.textContent=tracks[index].name;
+  return option;
+}));
+homeBackgroundSelect.value=String(homeBackgroundMap);
+homeBackgroundSelect.onchange=()=>{
+  const index=Number(homeBackgroundSelect.value);
+  if(!homePreviewMaps.includes(index)) return;
+  homeBackgroundMap=index;
+  homePreviewTime=0;
+  try {localStorage.setItem("apex-home-background",String(index));} catch {}
+};
 let raceDrawToken=0;
 const eliminationInterval=35;
 const singleRaceCourses=new Map();
@@ -5164,15 +5185,12 @@ const homePreviewShots=[
 
 function drawHomePreview(dt,fixedCity=false) {
   const previewDuration=8;
-  const mapCount=homePreviewMaps.length;
-  const duration=fixedCity ? 32 : previewDuration*mapCount*2;
-  homePreviewTime=(homePreviewTime+dt)%duration;
-  const clip=Math.floor(homePreviewTime/previewDuration);
-  const age=fixedCity ? 4+4*Math.sin(homePreviewTime*Math.PI/16) : homePreviewTime%previewDuration;
+  homePreviewTime=(homePreviewTime+dt)%64;
+  const age=4+4*Math.sin(homePreviewTime*Math.PI/32);
   const previousTrack=track;
-  track=tracks[fixedCity ? 0 : homePreviewMaps[clip%mapCount]];
+  track=tracks[fixedCity ? 0 : homeBackgroundMap];
   try {
-    const [location,radius,altitude,angleOffset,landmark]=homePreviewShots[track.index][fixedCity ? 0 : Math.floor(clip/mapCount)];
+    const [location,radius,altitude,angleOffset,landmark]=homePreviewShots[track.index][0];
     const indoors=track.index===4;
     const start=location<0 ? track.length+location : location<1 ? track.length*location : location;
     const station=start+age*(indoors ? 3 : 9);
@@ -5193,7 +5211,7 @@ function drawHomePreview(dt,fixedCity=false) {
     depthRenderer?.setVehicleVisible(true);
     track=previousTrack;
   }
-  const opacity=fixedCity ? 0 : 1-smoothMemory(Math.min(age,previewDuration-age)/.4);
+  const opacity=0;
   if(opacity>0) {
     ctx.fillStyle="rgba(10,17,36,"+opacity*.9+")";
     ctx.fillRect(0,0,width,height);
