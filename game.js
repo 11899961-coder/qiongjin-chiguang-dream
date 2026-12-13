@@ -479,10 +479,14 @@ try {
 const achievementSaveKey="apex-achievement-collection";
 const rankAchievementSaveKey="apex-rank-achievement-peak";
 let earnedAchievements=new Set();
+let achievementCollectionLoaded=false;
 let rankAchievementPeak=rankPoints;
 try {
   const collection=JSON.parse(localStorage.getItem(achievementSaveKey));
-  if(Array.isArray(collection)) earnedAchievements=new Set(collection.filter(id=>typeof id==="string"));
+  if(Array.isArray(collection)) {
+    earnedAchievements=new Set(collection.filter(id=>typeof id==="string"));
+    achievementCollectionLoaded=true;
+  }
   const peak=Number(localStorage.getItem(rankAchievementSaveKey));
   if(Number.isSafeInteger(peak)) rankAchievementPeak=Math.max(rankPoints,clamp(peak,0,maximumRankPoints));
 } catch {}
@@ -513,8 +517,14 @@ function updateRankDisplay() {
 }
 
 function saveRank(points) {
+  const previousPoints=rankPoints;
   rankPoints=Math.min(maximumRankPoints,points);
   try {localStorage.setItem(rankSaveKey,String(rankPoints));} catch {}
+  if(rankPoints>previousPoints) {
+    for(let tier=0;tier<rankNames.length;tier++) {
+      if(rankPoints>=tier*rankTierSize) rememberAchievement("rank-"+tier);
+    }
+  }
   rankAchievementPeak=Math.max(rankAchievementPeak,rankPoints);
   try {localStorage.setItem(rankAchievementSaveKey,String(rankAchievementPeak));} catch {}
   updateRankDisplay();
@@ -1031,6 +1041,7 @@ function updateEngineUnlock() {
 
 function setMainlineFinished(finished) {
   mainlineFinished=finished;
+  if(finished) rememberAchievement("rank-0");
   updateRankDisplay();
   updateEngineUnlock();
   try { localStorage.setItem("apex-mainline-finished",String(finished)); } catch {}
@@ -1045,6 +1056,7 @@ el("mainline-complete").onclick=()=>{
   if(state!=="menu" || mainlineLoading) return;
   saveMainlineProgress(careerOrder.length-1);
   setMainlineFinished(true);
+  awardAllMainlineAchievements();
   el("home-settings").open=false;
   showMapSelection(true);
 };
@@ -6587,14 +6599,45 @@ const mainlineAchievements={
   7:"如果在终点，一个旅人......"
 };
 
+function awardAllMainlineAchievements() {
+  for(const index of Object.keys(mainlineAchievements)) rememberAchievement("mainline-"+index);
+}
+el("achievements-clear").onclick=()=>confirmReset("确定清除全部成就记录？",()=>{
+  earnedAchievements.clear();
+  achievementCollectionLoaded=true;
+  rankAchievementPeak=0;
+  try {
+    localStorage.setItem(achievementSaveKey,"[]");
+    localStorage.setItem(rankAchievementSaveKey,"0");
+  } catch {}
+  const status=el("garage-settings-status");
+  status.textContent="全部成就已清除";
+  status.hidden=false;
+});
+el("achievements-complete").onclick=()=>{
+  achievementCollectionLoaded=true;
+  awardAllMainlineAchievements();
+  for(let tier=0;tier<rankNames.length;tier++) rememberAchievement("rank-"+tier);
+  const status=el("garage-settings-status");
+  status.textContent="全部主线与段位成就已达成";
+  status.hidden=false;
+};
+
 const rankAchievementNames=["初鸣破晓","银轮逐风","鎏金锋芒","钻耀天际","群星为冠","穹尽驰光"];
 function openAchievementGallery() {
   if(state!=="menu" || mainlineLoading) return;
   const mainlineCards=Object.entries(mainlineAchievements).sort(([a],[b])=>careerOrder.indexOf(Number(a))-careerOrder.indexOf(Number(b)));
   // Older saves kept completed course records and mainline progress, but no arrival collection.
-  for(const [index] of mainlineCards) {
-    const position=careerOrder.indexOf(Number(index));
-    if(mainlineFinished || best[index] || position>=0 && position<mainlineUnlocked) rememberAchievement("mainline-"+index);
+  if(!achievementCollectionLoaded) {
+    for(const [index] of mainlineCards) {
+      const position=careerOrder.indexOf(Number(index));
+      if(mainlineFinished || best[index] || position>=0 && position<mainlineUnlocked) rememberAchievement("mainline-"+index);
+    }
+    for(let tier=0;tier<rankNames.length;tier++) {
+      if(tier===0 ? mainlineFinished : rankAchievementPeak>=tier*rankTierSize) rememberAchievement("rank-"+tier);
+    }
+    achievementCollectionLoaded=true;
+    try {localStorage.setItem(achievementSaveKey,JSON.stringify([...earnedAchievements]));} catch {}
   }
   const createCard=(title,condition,unlocked,rankTier=null)=>{
     const card=document.createElement("article");
@@ -6616,8 +6659,7 @@ function openAchievementGallery() {
     createCard(title,"在主线剧情中抵达「"+tracks[index].name+"」。",earnedAchievements.has("mainline-"+index))));
   el("achievement-rank-list").replaceChildren(...rankAchievementNames.map((title,tier)=>{
     const points=tier*rankTierSize;
-    const unlocked=tier===0 ? mainlineFinished || earnedAchievements.has("rank-0") : rankAchievementPeak>=points;
-    if(unlocked) rememberAchievement("rank-"+tier);
+    const unlocked=earnedAchievements.has("rank-"+tier);
     return createCard(title,tier===0 ? "完成第一章，解锁排位竞速并获得青铜段位。" :
       "排位竞速达到"+rankNames[tier]+" I（累计 "+points+" 分）。",
       unlocked || earnedAchievements.has("rank-"+tier),tier);
