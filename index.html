@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>穹尽驰光 | 主线剧情</title><link rel="stylesheet" href="style.css?v=1f6bb8f575"></head>
+<body>
+<!-- App launch presentation -->
+<style>
+#app-launch {
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;
+  border:0;overflow:hidden;z-index:100;background:#070b1b;color:#f0f5ff;
+}
+#app-launch[open] {display:grid;place-items:center}
+#app-launch::backdrop {background:#070b1b}
+.launch-scene {
+  position:absolute;inset:0;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 63%,#263261,#10142d 46%,#070b1b 76%);
+  animation:launch-exit 3.5s both;
+}
+.launch-light {
+  position:absolute;inset:5% -25% 36%;opacity:0;
+  background:linear-gradient(115deg,transparent 26%,#54d9ff91 43%,#a895ffae 52%,#f77dc895 60%,transparent 77%);
+  filter:blur(30px);transform:skewY(-12deg);
+  mask-image:radial-gradient(ellipse,black,transparent 68%);
+  animation:launch-light 3.5s ease-out both;
+}
+.launch-road {
+  position:absolute;inset:58% -45% -22%;transform-origin:50% 0;
+  background:repeating-linear-gradient(90deg,transparent 0 13%,#8ebcff4a 13.1% 13.32%,transparent 13.5% 25%),
+    repeating-linear-gradient(0deg,transparent 0 14%,#9a83fa54 14.2% 14.8%,transparent 15% 25%);
+  transform:perspective(210px) rotateX(57deg);
+  mask-image:linear-gradient(transparent,black 31%,black 75%,transparent);
+  animation:launch-road 3.5s cubic-bezier(.24,.7,.2,1) both;
+}
+#app-launch h1 {
+  position:absolute;inset:0;display:grid;place-items:center;margin:0;padding-left:.19em;
+  font:850 clamp(2rem,10vw,7rem)/1.05 system-ui,sans-serif;letter-spacing:.19em;
+  color:#f4f3ff;text-shadow:0 0 25px #a3bfff96,0 0 58px #b479ff7a;
+  animation:launch-title 3.5s both;
+}
+#app-launch button {
+  position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));
+  background:#161e36;color:white;border:1px solid #b9c8f46b;border-radius:7px;padding:8px 14px;cursor:pointer;font:inherit;
+}
+@keyframes launch-road {from {opacity:0;background-position:0 0,0 0} 25% {opacity:.75} to {opacity:.58;background-position:0 0,0 135px}}
+@keyframes launch-light {from {opacity:0;translate:-14% 8%} 55% {opacity:.88} to {opacity:.62;translate:11% -8%}}
+@keyframes launch-title {0%,18% {opacity:0;filter:blur(10px);scale:1.16} 51%,88% {opacity:1;filter:none;scale:1} 100% {opacity:0}}
+@keyframes launch-exit {0%,87% {opacity:1} 100% {opacity:0}}
+@media (prefers-reduced-motion:reduce) {
+  #app-launch *,#app-launch .launch-scene {animation:none}
+  #app-launch .launch-light {opacity:.65}
+}
+</style>
+<dialog id="app-launch" aria-labelledby="launch-title">
+  <div class="launch-scene">
+    <div class="launch-light" aria-hidden="true"></div>
+    <div class="launch-road" aria-hidden="true"></div>
+    <h1 id="launch-title">穹尽驰光</h1>
+  </div>
+  <button type="button">跳过</button>
+</dialog>
+<script>
+(() => {
+  const launch = document.getElementById("app-launch");
+  const dismiss = () => {
+    if (launch.open) launch.close();
+  };
+  launch.querySelector("button").addEventListener("click", dismiss);
+  launch.showModal();
+  setTimeout(dismiss, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 900 : 3500);
+})();
+</script>
+<!-- End App launch presentation -->
+
+<canvas id="scene" aria-label="3D 赛车赛道"></canvas>
+<header><strong>穹尽驰光</strong></header>
+<button id="sound" type="button" aria-label="游戏声音" aria-pressed="true">声音开</button>
+<button id="home-music-start" type="button" hidden>播放主界面音乐</button>
+<main id="menu" class="home-screen">
+<details id="home-settings">
+  <summary aria-label="设置" title="设置"><span class="settings-gear" aria-hidden="true">⚙</span></summary>
+  <div class="home-settings-panel">
+    <h2>游戏设置</h2>
+    <div class="settings-grid">
+      <button id="graphics-mode" class="settings-switch" type="button" role="switch" aria-checked="false">画质 · 原版</button>
+      <button id="home-sound" class="settings-switch" type="button" role="switch" aria-checked="true">声音开</button>
+      <button id="driving-mode" class="settings-switch" type="button" role="switch" aria-checked="false">驾驶方式 · 原版</button>
+      <button id="short-mainline" class="settings-switch" type="button" role="switch" aria-checked="false">主线短地图 · 关</button>
+      <button id="story-language" class="settings-switch" type="button" role="switch" aria-checked="false">剧情 · English</button>
+      <button id="device-mode" class="settings-switch" type="button" role="switch" aria-checked="false">操作 · 电脑端</button>
+      <button id="developer-mode" class="settings-switch" type="button" role="switch" aria-checked="false">开发者模式 · ⌘Q</button>
+      <label class="settings-range"><span>极速模式 <output id="turbo-value">关</output></span>
+        <input id="turbo-mode" type="range" min="1" max="3" step="1" value="1">
+        <span class="range-labels"><span>关</span><span>2 倍速</span><span>3 倍速</span></span>
+      </label>
+    </div>
+    <div id="mobile-settings" class="menu-modes" hidden><button id="gyro-enable" class="card" type="button" style="--tint:#344f64">启用或校准陀螺仪</button><span id="gyro-status" role="status"></span></div>
+    <details id="developer-options">
+      <summary>开发选项</summary>
+      <div class="settings-actions">
+        <button id="rank-reset" class="card" type="button" style="--tint:#66394b">重置段位</button>
+        <button id="rank-max" class="card" type="button" style="--tint:#4a3a70">直达最高段位</button>
+        <button id="garage-grant" class="card" type="button" style="--tint:#645031">获得 10,000 金币</button>
+        <button id="game-reset" class="card" type="button" style="--tint:#66394b">重置游戏</button>
+        <button id="engine-reset" class="card" type="button" style="--tint:#55354c">清空所有引擎</button>
+        <button id="nitro-reset" class="card" type="button" style="--tint:#38414e">卸下氮气瓶并重置等级</button>
+        <button id="garage-reset" class="card" type="button" style="--tint:#38414e">重置车辆改装</button>
+        <button id="mainline-complete" class="card" type="button" style="--tint:#455573">完结第一章</button>
+        <button id="mainline-reset" class="card" type="button" style="--tint:#38414e">重置主线</button>
+      </div>
+      <p id="garage-settings-status" role="status" hidden></p>
+    </details>
+  </div>
+</details>
+<div class="menu-modes home-modes">
+  <button id="story-start" class="card" type="button" style="--tint:#394068"><strong>主线剧情</strong></button>
+  <button id="versus-open" class="card" type="button" style="--tint:#34396b"><strong>开始对战</strong></button>
+  <button id="engine-open" class="card" type="button" style="--tint:#514573"><strong id="engine-open-label">引擎抽卡</strong></button>
+  <button id="garage-open" class="card" type="button" style="--tint:#554161"><strong>车辆改装</strong></button>
+  <button id="tutorial-open" class="card" type="button"><strong>新手教程</strong></button>
+</div>
+<div class="map-selection"><h2 id="map-selection-title">自由竞速</h2><button id="map-selection-back" type="button" hidden>返回主界面</button><button id="mainline-skip" type="button" hidden>跳关</button></div>
+<button id="chapter-two-back" type="button" hidden>返回主界面</button>
+<div id="tracks"></div>
+
+<div class="controls"><span><kbd>A</kbd> <kbd>D</kbd> 转向</span><span>点按 <kbd>W</kbd> · <kbd>A</kbd> <kbd>D</kbd> 控制漂移</span><span><kbd>S</kbd> 刹车 · 自动油门</span></div>
+</main>
+<dialog id="tutorial-dialog" class="panel" aria-labelledby="tutorial-title">
+  <h2 id="tutorial-title"></h2>
+  <p><strong>星澜</strong> <span id="tutorial-message"></span></p>
+  <form method="dialog"><button class="card" autofocus>我知道了</button></form>
+</dialog>
+<dialog id="reset-dialog" class="panel" aria-labelledby="reset-title" aria-describedby="reset-message">
+  <h2 id="reset-title">确认重置</h2>
+  <p id="reset-message"></p>
+  <form method="dialog">
+    <button class="card" value="cancel" autofocus>取消</button>
+    <button class="card" id="reset-confirm" value="confirm">继续</button>
+  </form>
+</dialog>
+<section id="versus-menu" hidden aria-labelledby="versus-title">
+  <div class="versus-lobby">
+    <div class="versus-haze" aria-hidden="true"></div>
+    <div class="versus-header">
+    <button id="versus-back" class="card" type="button" style="--tint:#38414e">返回主界面</button>
+      <h2 id="versus-title">开始对战</h2>
+      <p class="versus-location">霓虹都会</p>
+    </div>
+    <div class="rank-summary">
+      <span id="rank-emblem" class="rank-emblem" aria-hidden="true"><i></i></span>
+      <div class="rank-info">
+        <strong id="rank-name"></strong>
+        <small id="rank-points"></small>
+        <progress id="rank-progress" max="100" aria-label="段位晋级进度"></progress>
+      </div>
+      <button id="race-mode" class="card" type="button" aria-describedby="rank-points" style="--tint:#34396b" disabled><strong>开始排位</strong><small>竞速赛</small></button>
+    </div>
+    <h3 id="casual-title">娱乐玩法</h3>
+    <div class="versus-options" role="group" aria-labelledby="casual-title">
+  <button id="free-race" class="card" type="button" style="--tint:#244e57"><strong>自由竞速</strong></button>
+  <button id="elimination-mode" class="card" type="button" style="--tint:#6c413c"><strong>淘汰赛</strong></button>
+  <button id="battle-mode" class="card" type="button" style="--tint:#643549"><strong>战斗模式</strong></button>
+      <button id="duel-open" class="card" type="button" style="--tint:#693855"><strong>双人对决</strong></button>
+    </div>
+  </div>
+</section>
+<dialog id="duel-dialog" class="panel" aria-labelledby="duel-title">
+  <h2 id="duel-title">双人对决</h2>
+  <p>午夜禁区 · 5 公里联网竞速</p>
+  <label>房间服务地址<input id="duel-server" type="url" value="https://carefully-pictures-bench-return.trycloudflare.com" placeholder="https://你的房间服务地址" autocomplete="url"></label>
+  <label>房间号<input id="duel-code" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+  <div class="duel-actions">
+    <button id="duel-create" type="button">创建房间</button>
+    <button id="duel-join" type="button">加入房间</button>
+    <form method="dialog"><button>返回</button></form>
+  </div>
+  <p id="duel-status" role="status"></p>
+</dialog>
+
+<section id="engine-draw" hidden aria-labelledby="engine-draw-title">
+  <div class="engine-page">
+    <div class="engine-heading"><h2 id="engine-draw-title">引擎抽卡</h2><output id="engine-balance"></output></div>
+    <p id="engine-pity"></p>
+    <p class="engine-rules">基础概率 · 3 星 77% / 4 星 20% / 5 星 3%<br>每 10 抽内保底四星，每 30 抽内保底五星。重复引擎返还 50 金币。</p>
+    <div id="engine-flight" hidden aria-hidden="true"><div class="engine-speedlines"></div><div class="engine-tachometer"><i></i><span></span></div><span class="engine-burst"></span><span class="engine-whiteout"></span></div>
+    <ul id="engine-results" aria-live="polite" aria-label="抽取结果"></ul>
+    <div class="engine-actions">
+      <button id="engine-one" type="button"><strong>单抽</strong><small>100 金币</small></button>
+      <button id="engine-ten" type="button"><strong>十连</strong><small>1,000 金币</small></button>
+      <button id="engine-skip" type="button" hidden>跳过演出</button>
+      <button id="engine-back" type="button">返回主界面</button>
+    </div>
+  </div>
+</section>
+<section id="engine-library" hidden aria-labelledby="engine-library-title">
+  <div class="engine-page">
+    <div class="engine-heading"><h2 id="engine-library-title">选择引擎</h2><button id="engine-library-back" type="button">返回改装大厅</button></div>
+    <p id="engine-inventory"></p>
+    <div id="engine-library-list"></div>
+  </div>
+</section>
+<section id="garage" hidden aria-labelledby="garage-title">
+  <div class="garage-heading">
+    <button id="garage-back" type="button">← 返回主界面</button>
+    <h2 id="garage-title">车辆改装</h2>
+    <output id="garage-coins" aria-live="polite"></output>
+  </div>
+  <div id="garage-intermission" hidden>
+    <div class="garage-completion"><span id="garage-stage-reward"></span></div>
+    <p class="garage-radio"><strong>星澜</strong> <span id="garage-radio-text"></span></p>
+<aside id="route-unlock" hidden aria-label="主线路线解锁">
+  <div class="unlock-route">
+    <span id="unlock-from"></span>
+    <div id="unlock-link">
+      <progress id="unlock-progress" max="1" value="0" aria-label="地点破译进度"></progress>
+      <span class="unlock-pulse" aria-hidden="true"></span>
+    </div>
+    <strong id="unlock-to"></strong>
+  </div>
+  <div id="unlock-message" role="status"></div>
+</aside>
+    <button id="garage-continue" type="button" disabled>继续下一关 · P</button>
+  </div>
+  <div class="garage-upgrades"><button id="garage-nitro" type="button"></button>
+  <div class="garage-engine-row"><button id="garage-engine" type="button">选择引擎</button><span id="garage-engine-stat"></span></div>
+  <div class="garage-parts">
+    <article><h3>尾翼</h3><p id="garage-wing-stat"></p><button id="garage-wing" type="button"></button></article>
+    <article><h3>排气</h3><p id="garage-exhaust-stat"></p><button id="garage-exhaust" type="button"></button></article>
+    <article><h3>悬挂</h3><p id="garage-suspension-stat"></p><button id="garage-suspension" type="button"></button></article>
+  </div>
+  </div>
+</section>
+<div id="mainline-entry" hidden aria-hidden="true"></div>
+<div id="mainline-load" hidden role="status"><span id="mainline-load-label"></span></div>
+<section id="race-draw" hidden aria-label="随机抽取赛道">
+  <div class="panel">
+    <h2 id="race-draw-title">竞速模式 · 抽取赛道</h2>
+    <div class="race-reels">
+      <div id="race-reel-0"></div><div id="race-reel-1"></div><div id="race-reel-2"></div>
+    </div>
+    <button id="race-draw-cancel" type="button">取消</button>
+  </div>
+</section>
+<section id="story" hidden tabindex="0" aria-label="主线序章">
+  <p id="story-text" lang="en"></p>
+  <small id="story-hint" hidden>点击屏幕或按空格继续</small>
+</section>
+<section id="error-failure" hidden tabindex="0" aria-label="失真裂隙结局">
+  <p id="error-failure-text" lang="zh-CN"></p>
+  <small id="error-failure-hint" hidden>点击屏幕或按空格继续</small>
+</section>
+<section id="ending" hidden aria-label="终章">
+<button id="ending-skip" class="sequence-skip" type="button">跳过报幕</button>
+  <audio id="ending-music" src="ending-music.mp3" preload="auto"></audio>
+  <p id="ending-poem" lang="en"></p><strong id="ending-title" hidden>to you</strong>
+</section>
+<section id="hud" hidden>
+<button id="memory-skip" class="sequence-skip" type="button" hidden>跳过回忆</button>
+<div id="stage-subtitles" lang="zh-CN">
+  <div id="stage-story" hidden></div>
+</div>
+<div class="top"><div><strong id="track"></strong><div id="timer"></div></div><canvas id="map" width="152" height="112" aria-label="赛道小地图"></canvas></div>
+<div id="achievement" role="status" hidden><small>已达成</small><strong id="achievement-title"></strong><span class="achievement-stars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+<div id="battle-alert" hidden></div><div id="turn"></div><div id="notice" role="status"></div>
+<div class="bottom"><div><strong id="speed">0</strong> <small id="speed-unit">km/h</small><div id="drift"></div><div id="nitro-hud" hidden><span id="nitro-label"></span><progress id="nitro-meter" max="1" aria-label="氮气"></progress></div><div id="turbo-hud" hidden></div><div id="assist-prompt"></div></div><div class="progress"><div id="stage-dialogue" hidden><strong id="stage-dialogue-speaker"></strong><span id="stage-dialogue-text"></span></div><div id="distance"></div><progress id="progress"></progress></div><small id="hud-controls">E 自动驾驶 · S 刹车 · Esc 暂停</small></div>
+</section>
+
+<div id="finale-caption" role="status" hidden></div>
+<section id="overlay" hidden><div class="panel"><p class="accent" id="eyebrow">主线剧情</p><h2 id="result"></h2><p id="detail"></p><div id="rank-gain" aria-live="polite" hidden></div><div id="actions"></div></div></section>
+<div id="mobile-controls" hidden aria-label="触屏赛车控制">
+  <div class="mobile-toolbar">
+    <button type="button" data-drive-key="Escape">设置</button>
+    <button id="mobile-exit" type="button">退出</button>
+  </div>
+  <div class="mobile-steering">
+    <button type="button" data-drive-key="KeyA" aria-label="左转">◀</button>
+    <button type="button" data-drive-key="KeyD" aria-label="右转">▶</button>
+  </div>
+  <div class="mobile-actions">
+    <button class="mobile-drift" type="button" data-drive-key="KeyW">漂移</button>
+    <button type="button" data-drive-key="KeyS">刹车</button>
+    <button id="mobile-turbo" type="button" data-drive-key="KeyQ" hidden>涡轮</button>
+    <button id="mobile-nitro" type="button" data-drive-key="Space" hidden>氮气</button>
+    <button id="mobile-auto" type="button" data-drive-key="KeyE" data-shift="true">自动</button>
+    <button id="mobile-missile" type="button" data-drive-key="KeyE" hidden>发射</button>
+    <button id="mobile-dodge" type="button" data-drive-key="KeyF" hidden>躲避</button>
+  </div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="renderer.js?v=90437d78b8"></script>
+<script src="dream-music.js"></script>
+<script src="sound.js"></script>
+<script src="game.js?v=37a396aa84"></script>
+<div id="chapter-two-caption" hidden><strong></strong><p></p><small></small></div>
+<script src="chapter-two.js"></script>
+</body></html>
