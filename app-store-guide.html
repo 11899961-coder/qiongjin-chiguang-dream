@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>穹尽驰光 · App Store 图文发布教程</title>
+<style>
+  :root {color-scheme:dark}
+  body {margin:0;background:#141e32;color:#eef4ff;font:16px/1.75 system-ui,sans-serif}
+  main {max-width:820px;margin:auto;padding:clamp(16px,4vw,38px)}
+  h1,h2 {line-height:1.25}
+  h1 {font-size:clamp(25px,5vw,38px);margin-top:0}
+  p,figcaption {color:#d4dff2}
+  a {color:#b8dcff}
+  nav {display:flex;flex-wrap:wrap;gap:8px 14px}
+  nav a {padding:2px 8px;border:1px solid #536789;border-radius:6px}
+  ol {padding-left:1.6em}
+  ol li {padding:12px 0;border-bottom:1px solid #475975}
+  li strong {font-size:1.15rem}
+  figure {margin:14px 0}
+  figure img {display:block;width:100%;height:auto;border-radius:10px}
+  figcaption {font-size:.91rem;margin:4px 0}
+  pre {padding:12px;overflow:auto;background:#0c1424;border-radius:8px}
+  code {color:#e1ceff}
+  details {background:#1e2d49;padding:8px 12px;margin:8px 0;border-radius:8px}
+  summary {cursor:pointer}
+</style>
+</head>
+<body><main>
+<h1>《穹尽驰光》App Store 图文发布教程</h1>
+  <p>你现在在 Mac 上打开的是网页游戏。要让别人从 App Store 下载，先把它装进一个 iPhone App，再用 Xcode 把这个 App 交给苹果审核。</p>
+  <nav aria-label="教程目录"><a href="#account">请家长帮忙</a> <a href="#tools">安装工具</a> <a href="#package">打包游戏</a> <a href="#device">真机试跑</a> <a href="#store">填写商店页面</a> <a href="#upload">上传与提审</a> <a href="#help">报错怎么办</a></nav>
+      <figure><img src="guide-images/roadmap.png" width="1080" height="510" alt="从准备、真机试跑到 App Store 上架的路线"><figcaption>从准备、真机试跑到 App Store 上架的路线</figcaption></figure>
+  <ol>
+    <li id="account">
+      <strong>先和家长说一声</strong>
+      <p>你可以自己做游戏、截图和测试。正式上架时，请家长用自己的 Apple 账号加入 Apple Developer Program。苹果要求报名的人达到所在地的法定成年年龄。注册、付费和同意苹果的协议由家长处理，费用以报名页面为准。</p>
+      <a href="https://developer.apple.com/programs/enroll/" target="_blank" rel="noopener">苹果开发者报名页面</a>
+    </li>
+    <li id="tools">
+      <strong>在 Mac 装好两个工具</strong>
+      <p>在 Mac 的 App Store 搜索 <b>Xcode</b>，点「获取」，装好后打开一次，按提示装 iOS 支持组件。再从 Node.js 官网下载安装标着 <b>LTS</b> 的版本。Xcode 用来在手机上测试和上传，Node.js 用来安装下面的打包工具。</p>
+      <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">下载 Node.js</a>
+      <a href="https://developer.apple.com/app-store/submitting/" target="_blank" rel="noopener">查看苹果要求的 Xcode 版本</a>
+    </li>
+    <li id="package">
+      <strong>做一个 iPhone 能安装的版本</strong>
+      <p>在 Finder 找到游戏的发布版文件夹，再用 Spotlight 搜索并打开「终端」。下面每行复制一次，按回车，等终端出现新的输入提示再执行下一行。第一行会在「文稿」里建立一个单独的打包文件夹。</p>
+      <pre><code>mkdir -p ~/Documents/QiongJin-iOS/www
+cd ~/Documents/QiongJin-iOS
+npm init -y
+npm install @capacitor/core @capacitor/ios
+npm install -D @capacitor/cli
+npx cap init "穹尽驰光" com.yourname.qiongjin --web-dir www</code></pre>
+      <p>执行最后一行前，把 <code>yourname</code> 换成你们选的英文名，例如团队名。<code>com.yourname.qiongjin</code> 是应用 ID，后面的 Xcode 和苹果后台都用同一个。</p>
+      <p>回到 Finder，按 <b>⌘ ⇧ G</b>，输入 <code>~/Documents/QiongJin-iOS/www</code>。把发布版文件夹里的网页、脚本、图片和整个 <code>vendor</code> 文件夹复制进去。打开 <code>www</code> 就应该直接看到 <code>index.html</code>。Mac 的 <code>.command</code> 启动文件可以跳过。</p>
+      <figure><img src="guide-images/finder.png" width="1080" height="510" alt="Finder 中 www 文件夹应直接包含的文件"><figcaption>Finder 中 www 文件夹应直接包含的文件</figcaption></figure>
+      <pre><code>npx cap add ios
+npx cap open ios</code></pre>
+      <p>看到 Xcode 打开 <b>App</b> 工程，就可以开始真机测试。以后改了游戏，先把新文件复制进 <code>www</code>，再在打包目录运行 <code>npx cap sync ios</code>。</p>
+    </li>
+    <li id="device">
+      <strong>先在自己的 iPhone 上试跑</strong>
+      <p>家长在 Xcode 顶栏点 <b>Xcode → Settings → Accounts</b> 登录账号。再点左边蓝色的 <b>App</b> 项目，选 <b>TARGETS → App → Signing &amp; Capabilities</b>。勾选 <b>Automatically manage signing</b>，在 <b>Team</b> 选择对应的团队，确认 <b>Bundle Identifier</b> 和之前填的应用 ID 一样。</p>
+      <figure><img src="guide-images/signing.png" width="1080" height="510" alt="Xcode 中签名和应用 ID 的设置入口"><figcaption>Xcode 中签名和应用 ID 的设置入口</figcaption></figure>
+      <figure><img src="guide-images/device.png" width="1080" height="510" alt="连接 iPhone 后选择设备并点击运行"><figcaption>连接 iPhone 后选择设备并点击运行</figcaption></figure>
+      <p>用线接上 iPhone，按手机提示点「信任」。如果 Xcode 提示开启开发者模式，在 iPhone 打开「设置 → 隐私与安全性 → 开发者模式」，按提示重启确认。回 Xcode 顶部选你的 iPhone，点左上角 ▶。游戏出现在手机上后，试一圈触屏转向、漂移、陀螺仪和音乐，再开飞行模式试一次。进首页后先点「设置」，把「操作」切到移动端。进穹顶要塞和失真裂隙时，分别试一下触屏发射和躲避按钮。</p>
+    </li>
+    <li id="store">
+      <strong>和家长在苹果后台建商店页面</strong>
+      <p>打开 App Store Connect，点「我的 App → ＋ → 新建 App」，选 iOS，填游戏名、主要语言和之前选好的应用 ID。如果下拉菜单里找不到这个 ID，先请家长在开发者后台的 <b>Identifiers</b> 注册同一个 ID，再回到这一页。</p>
+      <figure><img src="guide-images/store.png" width="1080" height="510" alt="苹果后台新建应用时要填写的内容"><figcaption>苹果后台新建应用时要填写的内容</figcaption></figure>
+      <p>你可以准备游戏介绍、真实的游戏截图和图标。图标在 Xcode 的 <b>Assets → AppIcon</b> 里设置。家长可以一起填写隐私问卷、年龄分级、支持网址和隐私政策网址。随游戏发出的照片、音乐和音效也一起核对，授权不清楚的素材先换掉。</p>
+      <a href="https://appstoreconnect.apple.com/" target="_blank" rel="noopener">打开 App Store Connect</a>
+      <a href="https://developer.apple.com/account/resources/identifiers/list" target="_blank" rel="noopener">注册应用 ID</a>
+    </li>
+    <li id="upload">
+      <strong>上传给苹果，先用 TestFlight 试，再提审</strong>
+      <p>在 Xcode 顶部选 <b>Any iOS Device</b>，在菜单栏点 <b>Product → Archive</b>。打包结束后会打开 <b>Organizer</b>。选刚生成的版本，点 <b>Distribute App → App Store Connect</b>，跟着界面选上传。以后重新上传时，把 Xcode 里的 <b>Build</b> 数字加一。</p>
+      <figure><img src="guide-images/upload.png" width="1080" height="510" alt="Xcode 生成归档并上传的菜单路径"><figcaption>Xcode 生成归档并上传的菜单路径</figcaption></figure>
+      <p>上传成功后，回 App Store Connect 的 <b>TestFlight</b> 等苹果处理这个版本，再加测试员试跑。确认后，在商店版本页选择上传的版本、填好审核联系信息并点「提交审核」。审核通过后，按你们选择的发布方式上架。</p>
+      <figure><img src="guide-images/flight.png" width="1080" height="510" alt="在 TestFlight 添加内部测试组和构建"><figcaption>在 TestFlight 添加内部测试组和构建</figcaption></figure>
+      <figure><img src="guide-images/review.png" width="1080" height="510" alt="在商店版本页选构建并提交审核"><figcaption>在商店版本页选构建并提交审核</figcaption></figure>
+      <p>先在 TestFlight 的「内部测试」建组，添加已处理好的构建，再添加有权限的测试员。家人在 iPhone 安装 TestFlight，接受邀请后点安装。如果想邀请没有后台账号的朋友，使用「外部测试」，首次外测构建通常需要苹果先审核。</p>
+      <p>提交时可以在审核备注写清楚「从首页进入自由竞速，设置里可以打开移动端操控」，让审核员知道怎么开始玩。审核通过后，如果选择了手动发布，回商店版本页点「发布此版本」。</p>
+      <a href="https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/" target="_blank" rel="noopener">苹果官方上传步骤</a>
+    </li>
+  </ol>
+  <section id="help">
+    <h2>卡住时先看这里</h2>
+    <details><summary>终端提示 command not found: npm</summary><p>先安装 Node.js LTS，再退出并重新打开终端。输入 <code>node -v</code> 和 <code>npm -v</code>，两条都应该显示版本号。</p></details>
+    <details><summary>Capacitor 提示找不到 index.html</summary><p>在 Finder 打开 <code>~/Documents/QiongJin-iOS/www</code>。这一层就应该看到 <code>index.html</code>。如果文件在里面的游戏子文件夹里，把子文件夹中的内容移到 <code>www</code> 这一层。</p></details>
+    <details><summary>Xcode 提示需要选择 Team，或 Bundle ID 已被使用</summary><p>打开 Signing &amp; Capabilities 并选择账号对应的团队。如果应用 ID 被占用，改用新的英文编号，再在打包配置和商店后台使用同一个编号。</p></details>
+    <details><summary>手机上打开后黑屏或按键没有反应</summary><p>先确认 <code>vendor</code> 和图片都随网页复制了。运行 <code>npx cap sync ios</code> 后重新点 ▶。进入首页后在设置里选择移动端。要是依旧黑屏，记下机型和系统版本，请家长一起看 Xcode 底部日志中的第一条红色报错。</p></details>
+    <details><summary>上传了，但后台看不到构建</summary><p>先在 TestFlight 查看处理状态和苹果发来的邮件。若上传报错提示构建号重复，在 Xcode 把 Build 从 1 改成 2，重新 Archive 再上传。</p></details>
+    <details><summary>苹果要求修改再提交</summary><p>在 App Store Connect 打开审核消息，先看苹果指出的是商店资料还是游戏本身。资料可以直接在后台修改。游戏有改动时，需要同步文件、增加 Build、重新归档上传，再选择新构建提交。</p></details>
+  </section>
+</main></body></html>

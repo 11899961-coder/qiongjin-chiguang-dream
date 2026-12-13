@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: qiongjin-duel
-    runtime: node
-    plan: free
-    rootDir: server
-    buildCommand: node --check server.mjs
-    startCommand: node server.mjs
-    healthCheckPath: /health

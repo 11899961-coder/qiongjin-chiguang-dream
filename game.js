@@ -27,10 +27,10 @@ const carHalfWidth = 1.13;
 const carHalfLength = 2.20;
 
 const driftWindow = .52;
-const topSpeedLimit=310/3.6;
+const topSpeedLimit=113;
 const errorWorld=8;
 const errorSpeedLimit=75;
-const errorMusicDuration=101.193;
+const errorStageDuration=101.193;
 const errorEntryDuration=22;
 const errorRevealDuration=2.2;
 const errorRecoveryDuration=8.24;
@@ -55,16 +55,16 @@ const themes = [
      590,-2,290,2,615,1,240,-1,570,2,310,-2,530,-1,200,1,720]},
   {name:"风车原野", area:"乡村", tint:"#31523d", sky:"#4d9ac2", horizon:"#eaddac", ground:"#547543", road:"#3d413b", edge:"#c47753", decor:"#2d5439",
    relief:6, route:[465,-1,300,2,350,1,330,-1,300,-2,480,1,650]},
-  {name:"深海明珠", area:"海底", tint:"#155364", sky:"#061a37", horizon:"#2b9da5", ground:"#17515a", road:"#233b50", edge:"#28cfbf", decor:"#286e7a",
+  {name:"深海断层", area:"海底", tint:"#155364", sky:"#061a37", horizon:"#2b9da5", ground:"#17515a", road:"#233b50", edge:"#28cfbf", decor:"#286e7a",
    relief:4, route:[510,1,345,2,325,-4,325,1,420,-2,355,3,370,-4,480,-2,680]},
   {name:"极光冰川", area:"冰川", tint:"#31546e", sky:"#42648b", horizon:"#c3ecf6", ground:"#94b9cb", road:"#3d5168", edge:"#96ebff", decor:"#719eb6",
    relief:8, route:[530,2,345,-4,215,2,370,5,350,-1,145,4,365,-3,370,4,165,-2,410,5,720]},
-  {name:"千星城", area:"室内基地", tint:"#322965", sky:"#0b0b2c", horizon:"#55397a", ground:"#15132c", road:"#2d3150", edge:"#a990ff", decor:"#534784",
+  {name:"星阙", area:"室内基地", tint:"#322965", sky:"#0b0b2c", horizon:"#55397a", ground:"#15132c", road:"#2d3150", edge:"#a990ff", decor:"#534784",
    relief:5, route:[420,6,260,-6,430,-7,310,7,385,-6,220,6,410,1,
      295,-1,410,7,280,-7,400,-6,230,6,370,-1,315,1,
      420,6,205,-6,405,-7,330,7,365,1,255,-1,400,-6,
      270,6,420,7,330,-7,415,6,235,-6,450]},
-  {name:"穹顶孤舟", area:"云端", tint:"#526996", sky:"#17294e", horizon:"#c2a8cf", ground:"#323e68", road:"#424965", edge:"#85e6f5", decor:"#66759b",
+  {name:"穹顶要塞", area:"云端", tint:"#526996", sky:"#17294e", horizon:"#c2a8cf", ground:"#323e68", road:"#424965", edge:"#85e6f5", decor:"#66759b",
    relief:2.5, halls:[[4,7]], route:[455,-4,229,5,224,-2,277,4,631,-3,286,4,259,-5,662,2,165,-5,127,4,394,4,173,-3,187,5,729,-2,197,4,273,-5,620,
     1,660,-1,740,-1,650,1,825,
     2,610,-2,790,-2,630,2,860,
@@ -263,12 +263,12 @@ const selectableMaps=careerOrder.filter(index=>index!==errorWorld && index!==7);
 const transitionRange=620;
 const arrivals=[
   {distance:105, side:-1, lift:10, caption:"驶出都会 · 风车与原野", light:"#e8dbb4"},
-  {distance:98, side:1, lift:5, caption:"穿过海面 · 深海明珠", light:"#46a7bb"},
+  {distance:98, side:1, lift:5, caption:"穿过海面 · 深海断层", light:"#46a7bb"},
   {distance:108, side:-1, lift:13, caption:"浮出水面 · 极光冰川", light:"#f0b587"},
   {distance:108, side:1, lift:12, caption:"驶出冰川 · 抵达群星接口", light:"#f5cda7"},
-  {distance:185, side:-1, lift:22, caption:"穿过云海 · 抵达穹顶孤舟", light:"#d4e4fd"},
+  {distance:185, side:-1, lift:22, caption:"穿过云海 · 抵达穹顶要塞", light:"#d4e4fd"},
   {distance:103, side:1, lift:12, caption:"离开云端 · 驶入梦境", light:"#c098c6"},
-  {distance:136, side:-1, lift:17, caption:"离开发射轨道 · 进入千星城", light:"#aeb6ee"},
+  {distance:136, side:-1, lift:17, caption:"离开发射轨道 · 进入星阙", light:"#aeb6ee"},
   {distance:96, side:1, lift:10, caption:"走出梦境 · 回到霓虹都会", light:"#efb5d8"},
   {distance:18,side:1,lift:0,caption:"离开失真裂隙",light:"#ff9a9e"}
 ];
@@ -292,7 +292,7 @@ let track = tracks[0], state = "menu", run, warning = "", notice = "", noticeTim
 let width, height, focal, camera, sceneTime = 0, cameraLean = 0;
 
 const storyPages=[
-  'Pale auroras tear open the sky as the "Aurora Sanctum Project" of the Dome Ark is unleashed.',
+  'Pale auroras tear open the sky as the "Aurora Sanctum Project" of the Dome Fortress is unleashed.',
   'This steel stronghold hovering above the earth launches extreme ecological modification machinery under the guise of remaking the world.',
   'Strange aurora energy sweeps across the city, poisoning the air, corroding the land, throwing day and night into chaos, and unraveling the environment.',
   'Once thriving, the metropolis has turned into a desolate wasteland unfit for life.',
@@ -302,12 +302,12 @@ const storyPages=[
   'But you are the racer standing against this ruin.',
   'The roar of your engine is your cry of defiance; your spinning wheels, your blade of resistance.',
   'The city holds no place for you now — to retreat is to perish.',
-  'You will pilot your ride through crumbling streets and barren badlands, racing onward straight to the forbidden heart of the Dome Ark.',
+  'You will pilot your ride through crumbling streets and barren badlands, racing onward straight to the forbidden heart of the Dome Fortress.',
   'Break through every blockade, shatter the tyrannical ecological core, end the cruel Aurora Sanctum Project.',
   'Break the cage with speed, and reclaim life for this wasted world!'
 ];
 const chineseStoryPages=[
-  "苍白的极光撕开天幕。穹顶孤舟的「极光圣域计划」就此启动。",
+  "苍白的极光撕开天幕。穹顶要塞的「极光圣域计划」就此启动。",
   "钢铁堡垒悬于大地之上，借重塑世界之名，启动了足以改写万物生息的机器。",
   "异样的极光横扫都会。空气染毒，大地遭蚀，昼夜失序，万物凋零。",
   "昔日繁华的都会，如今只余一片生灵难栖的荒土。",
@@ -338,7 +338,6 @@ updateStoryLanguageButton();
 let opening=null;
 
 function startStory() {
-  sound?.setMenuMusic?.(null);
   sound?.unlock();
   opening={elapsed:0,page:0,typed:0,lastKeystroke:-Infinity,pages:chineseStory ? chineseStoryPages : storyPages};
   el("story-text").lang=chineseStory ? "zh-CN" : "en";
@@ -452,8 +451,6 @@ el("story-start").onclick=()=>{
   flash.style.setProperty("--entry-x",bounds.left+bounds.width/2+"px");
   flash.style.setProperty("--entry-y",bounds.top+bounds.height/2+"px");
   flash.hidden=false;
-  sound?.setMenuMusic?.(null);
-  sound?.playMainlineSelect?.();
   setTimeout(()=>{
     showMapSelection(true);
     flash.classList.add("revealing");
@@ -536,7 +533,7 @@ el("rank-reset").onclick=()=>{
     status.textContent="段位已重置为青铜 I · 0 分";
     status.hidden=false;
   };
-  confirmReset("确定清空排位积分，恢复到青铜 I 吗？",reset);
+  if(window.confirm("确定清空排位积分，恢复到青铜 I 吗？")) reset();
 };
 
 
@@ -631,6 +628,7 @@ const garage={
   installedEngine:ownedEngines.includes(garageSave?.installedEngine) ? garageSave.installedEngine : "",
   pity4:loadPity(garageSave?.pity4,enginePity4),
   pity5:loadPity(garageSave?.pity5,enginePity5),
+
   nitroLevel:Number.isInteger(garageSave?.nitroLevel) ? clamp(garageSave.nitroLevel,0,nitroChargeTimes.length) : Number(garageSave?.nitro===true),
   coins:Number.isSafeInteger(garageSave?.coins) && garageSave.coins>=0 ? garageSave.coins : 0,
   levels:Object.fromEntries(Object.keys(garagePartStats).map(part=>{
@@ -788,6 +786,7 @@ el("engine-library-back").onclick=()=>{
 };
 
 function updateGarageUI() {
+  updateEngineInstallation();
   el("garage-coins").textContent=garage.coins.toLocaleString("zh-CN")+" 金币";
   for(const [part,{label,percent,direction="+"}] of Object.entries(garagePartStats)) {
     const level=garage.levels[part];
@@ -842,7 +841,6 @@ el("garage-open").onclick=()=>{
   el("garage").hidden=false;
   document.body.classList.add("in-garage");
   updateGarageUI();
-  updateEngineInstallation();
   el("garage-back").focus?.();
   showFirstVisit("garage");
 };
@@ -927,25 +925,23 @@ el("game-reset").onclick=()=>confirmReset("重置游戏会清空主线和关卡�
 
 function showMenu() {
   leaveDuel();
-  updateRankDisplay();
-  garageIntermission=null;
-  el("garage").classList.remove("between-stages");
-  el("garage-back").hidden=false;
-  el("garage-intermission").hidden=true;
   engineDrawOpen=false;
   engineReveal=null;
   updateEngineUnlock();
   el("engine-draw").hidden=el("engine-flight").hidden=el("engine-skip").hidden=el("engine-library").hidden=true;
   el("engine-back").hidden=false;
+  updateRankDisplay();
+  garageIntermission=null;
+  el("garage").classList.remove("between-stages");
+  el("garage-back").hidden=false;
+  el("garage-intermission").hidden=true;
   el("versus-menu").hidden=true;
-
   garageOpen=false;
   el("garage").hidden=true;
   document.body.classList.remove("in-garage");
   el("garage-settings-status").hidden=true;
   routeUnlock=null;
   el("route-unlock").hidden=true;
-  poemEnding?.audio.pause?.();
   poemEnding=null;
   el("ending").hidden=true;
   el("ending-poem").hidden=false;
@@ -970,7 +966,6 @@ function showMenu() {
   el("tracks").replaceChildren();
   el("map-selection-back").hidden=true;
   el("mainline-skip").hidden=true;
-  sound?.setMenuMusic?.("home");
 }
 
 let shortMainline=false;
@@ -1012,8 +1007,8 @@ function updateEngineUnlock() {
 
 function setMainlineFinished(finished) {
   mainlineFinished=finished;
-  updateRankDisplay();
   updateEngineUnlock();
+  updateRankDisplay();
   try { localStorage.setItem("apex-mainline-finished",String(finished)); } catch {}
 }
 
@@ -1030,12 +1025,14 @@ el("mainline-complete").onclick=()=>{
   showMapSelection(true);
 };
 
-el("mainline-reset").onclick=()=>confirmReset("重置主线后，关卡会恢复到仅第一关开放。",()=>{
+el("mainline-reset").onclick=()=>{
+  if(!window.confirm("要重置主线解锁进度吗？关卡会恢复到仅第一关开放。")) return;
+  if(!window.confirm("最后确认：确定重新锁定后续主线关卡？")) return;
   saveMainlineProgress(0);
   setMainlineFinished(false);
   track=tracks[0];
   if(mapSelectionOpen) showMapSelection(mainlineSelection);
-},"确定重新锁定后续主线关卡？");
+};
 let assistDriving=false;
 try { assistDriving=localStorage.getItem("apex-assist-driving")==="true"; } catch {}
 let speedScale=1;
@@ -1076,7 +1073,6 @@ let mainlineLoading=false;
 function launchMainline(index,button) {
   if(mainlineLoading || state!=="menu") return;
   mainlineLoading=true;
-  sound?.setMenuMusic?.(null);
   const menu=el("menu");
   const flash=el("mainline-load");
   const bounds=button.getBoundingClientRect();
@@ -1102,7 +1098,6 @@ function showMapSelection(mainline) {
   mapSelectionOpen=true;
   el("menu").classList.remove("home-screen");
   chapterTwo?.updateMenu(false);
-  sound?.setMenuMusic?.(mainline ? "mainline" : "home");
   mainlineSelection=mainline;
   const signalLost=mainline && mainlineUnlocked>=careerOrder.indexOf(errorWorld) &&
     mainlineUnlocked<careerOrder.indexOf(7);
@@ -1254,7 +1249,6 @@ function restartCompetition(race) {
 }
 
 function startRace(route,singleMode=false) {
-  sound?.setMenuMusic?.(null);
   if(route?.length===3 && new Set(route).size===3 && route.every(index=>raceMapPool.includes(index))) {
     raceDrawToken++;
     for(const index of route) {
@@ -1746,10 +1740,7 @@ function start(index,competition=null,portal=null,freeRace=false,courseOverride=
   const carriedTurbo=portal && run?.quickTurbo;
   routeUnlock=null;
   el("route-unlock").hidden=true;
-  sound?.setMenuMusic?.(null);
   sound?.unlock();
-  window.dreamMusic?.rewind?.();
-  if(!portal) sound?.resetCourseMusic();
   const useShort=shortMainline && !competition && !freeRace;
   track = courseOverride ?? (competition ? (competition.elimination || competition.battle ?
     singleRaceCourse(index,competition.battle) : rankedCourse(index)) : mainlineTrack(index,useShort));
@@ -1859,8 +1850,6 @@ function pause() {
     return;
   }
   state = "pause";
-  window.dreamMusic?.pause?.();
-  sound?.pauseCourseMusic();
   const actions=[
     ["继续",resume],["重新开始",()=>run.practice ? startDrivingPractice() : run.competition ? restartCompetition(run.competition) : start(track.index,null,null,run.freeRace)],["返回主界面",showMenu]
   ];
@@ -1890,7 +1879,6 @@ function openGarageIntermission(previous,nextName,reward,continueStage) {
   el("garage-continue").disabled=true;
   el("hud").hidden=true;
   updateGarageUI();
-  updateEngineInstallation();
   beginRouteUnlock(previous.name,nextName);
 }
 
@@ -1905,7 +1893,6 @@ function continueGarageIntermission() {
   el("garage").classList.remove("between-stages");
   el("garage").hidden=true;
   el("garage-back").hidden=false;
-  el("engine-library").hidden=true;
   keys.clear();
   state="race";
   el("hud").hidden=false;
@@ -1994,7 +1981,6 @@ function finish() {
     notice=previous.name+" 完成"+stageReward;
     noticeTime=4;
   }
-
   run.confirmedBend=null;
   run.s=occurred?.profile?.distance ?? 0;
   run.uAssist=run.uEntry=null;
@@ -2203,7 +2189,7 @@ const errorFailurePages=`轰鸣的引擎渐渐低沉、沉寂，你终究没能�
 
 浓雾吞噬了整片风车原野，天地间所有路标尽数扭曲失效。熟悉的风景变得陌生荒诞，风轮转着死寂的弧度，长风呼啸，却不再指引前路。你深陷在错位的虚假世界夹缝中，这里复刻着你走过的废土与旷野，却唯独没有终点与救赎。
 
-你依旧下意识握紧方向盘，不断向前疾驰，可每一段前行都是徒劳。所有抗争失去意义，所有执念无处安放。真正的穹顶孤舟隐匿在错乱时空之外，你的胜利、你的使命，彻底被这片错误的世界抹去。
+你依旧下意识握紧方向盘，不断向前疾驰，可每一段前行都是徒劳。所有抗争失去意义，所有执念无处安放。真正的穹顶要塞隐匿在错乱时空之外，你的胜利、你的使命，彻底被这片错误的世界抹去。
 
 没有胜利的余晖，没有破晓的天光。唯有无尽的荒原、诡谲的极光，与永无止境的迷途。你将永远徘徊在这片虚假的原野之上，不停奔赴一场永远无法抵达的终点，在无尽迷失中，耗尽所有勇气与热爱。`.match(/[^。]+。/g).map(line=>line.trim());
 
@@ -2379,7 +2365,7 @@ function stepDriving(dt) {
   const speedLimit=run.practice ? 52 : (track.index===errorWorld ? errorSpeedLimit : topSpeedLimit)*run.speedScale*speedTune;
   const boostLimit=run.duel ? nitroSpeed : installedEngine?.nitroTopSpeed ?? nitroSpeed;
   const effectiveLimit=boosting ? (run.quickTurbo?.remaining>0 ? Math.max(run.speed,boostLimit) : boostLimit) : speedLimit;
-  const topSpeed = mix(topSpeedLimit,topSpeedLimit*(79/108),run.driftBlend)*run.speedScale*speedTune;
+  const topSpeed = mix(108,79,run.driftBlend)*run.speedScale*speedTune;
   const grade = point(run.s+1).y-point(run.s).y;
   const slopeForce = run.airborne ? 0 : -8.5*grade*Math.cos(angleDelta(point(run.s).h,run.heading));
   const launch = 68*(1-clamp(run.speed/(54*run.speedScale),0,1))**1.25;
@@ -3306,23 +3292,15 @@ const smoothMemory=value=>{
 };
 
 function advanceMemory(dt) {
-  const music=window.dreamMusic;
-  const position=music?.position() ?? null;
   if(!run.memory) {
-    if((position ?? run.elapsed*run.speedScale)<memoryMusicTime) return;
-    const duration=music?.duration?.();
-    const rate=duration>memoryMusicTime ? (duration-memoryMusicTime)/memoryDuration : 1;
-    run.memory={elapsed:0,rate,usesRecording:duration>memoryMusicTime,start:run.s};
+    if(run.elapsed*run.speedScale<memoryMusicTime) return;
+    run.memory={elapsed:0,start:run.s};
     run.memoryCue=0;
     keys.clear();
   }
 
   const memory=run.memory;
-  const synced=memory.usesRecording && position!==null;
-  memory.elapsed=clamp(
-    synced ? Math.max(memory.elapsed,(position-memoryMusicTime)/memory.rate) : memory.elapsed+dt*run.speedScale,
-    0,memoryDuration
-  );
+  memory.elapsed=clamp(memory.elapsed+dt*run.speedScale,0,memoryDuration);
   run.elapsed=(memoryMusicTime+memory.elapsed)/run.speedScale;
   run.memoryCue=Math.min(3.6,memory.elapsed);
   run.s=mix(memory.start,track.length,memory.elapsed/memoryDuration);
@@ -5116,44 +5094,30 @@ function drawGarage(dt) {
   depthRenderer?.draw(ctx,canvas.width,canvas.height,width,height,focal,tracks[0],{x:-.42,y:.82,z:.38});
 }
 
-// Each pass uses a different stretch and viewing angle for the same maps.
-const homePreviewShots=[
-  [[280,130,100,-24],[.46,185,125,32]],
-  [[400,115,71,28],[-270,160,98,-20]],
-  [[315,77,35,-25],[-470,125,66,28]],
-  [[.25,170,119,34],[.68,205,138,-26]],
-  [[380,7,7,-13],[.57,8,8,15]],
-  [[820,265,156,30,"fortress"],[.42,154,101,-28]],
-  [[.24,143,95,-25],[-610,145,92,27]],
-  [[.22,115,74,28],[.66,154,93,-28]],
-  [[.18,146,94,-24],[.59,182,119,30]],
-  [[540,164,112,34],[.55,186,113,-24]],
-  [[660,158,99,-30],[.63,184,121,27]]
-];
-
 function drawHomePreview(dt,fixedCity=false) {
   const previewDuration=8;
   const mapCount=homePreviewMaps.length;
-  const duration=fixedCity ? 32 : previewDuration*mapCount*2;
+  const duration=fixedCity ? 32 : previewDuration*mapCount;
   homePreviewTime=(homePreviewTime+dt)%duration;
   const clip=Math.floor(homePreviewTime/previewDuration);
   const age=fixedCity ? 4+4*Math.sin(homePreviewTime*Math.PI/16) : homePreviewTime%previewDuration;
   const previousTrack=track;
-  track=tracks[fixedCity ? 0 : homePreviewMaps[clip%mapCount]];
+  track=tracks[fixedCity ? 0 : homePreviewMaps[clip]];
   try {
-    const [location,radius,altitude,angleOffset,landmark]=homePreviewShots[track.index][fixedCity ? 0 : Math.floor(clip/mapCount)];
     const indoors=track.index===4;
-    const start=location<0 ? track.length+location : location<1 ? track.length*location : location;
-    const station=start+age*(indoors ? 3 : 9);
-    const target=landmark==="fortress" ? fortressCenter() : point(station);
-    const angle=point(start).h+(angleOffset+(age-previewDuration/2)*(indoors ? 1.5 : 2.1))*Math.PI/180;
+    const station=165+age*(indoors ? 4 : 8);
+    const target=point(station);
+    const turnRate=(indoors ? 2.5 : 4)*Math.PI/180;
+    const angle=point(165).h+(age-previewDuration/2)*turnRate;
+    const radius=indoors ? 8 : 115;
+    const altitude=indoors ? 9 : 92;
     const pitch=Math.atan2(altitude,radius);
     focal=height*.82;
     depthRenderer?.setVehicleVisible(false);
     draw(station,{
       x:target.x-Math.sin(angle)*radius,
       y:target.y+altitude,
-      z:target.z-Math.cos(angle)*radius-(landmark ? age*3 : 0),
+      z:target.z-Math.cos(angle)*radius,
       sin:Math.sin(angle),cos:Math.cos(angle),
       pitchSin:Math.sin(pitch),pitchCos:Math.cos(pitch),
       rollSin:0,rollCos:1
@@ -5455,8 +5419,7 @@ function drawPanorama(heading,opacity=1,course=track,position=camera) {
 }
 
 function errorProgress() {
-  const music=run.competition ? null : sound?.errorClock?.();
-  return clamp((music?.position ?? run.elapsed)/(music?.duration ?? errorMusicDuration),0,1);
+  return clamp(run.elapsed*run.speedScale/errorStageDuration,0,1);
 }
 
 function drawTerminalText(message,color,scale=.063,y=.49) {
@@ -5532,7 +5495,7 @@ function drawLostTime(seconds) {
   if(seconds<6) {
     ctx.save();
     ctx.globalAlpha=subtitleFade(seconds-2);
-    drawTerminalText(chineseStory ? "开始载入穹顶孤舟" : "Start loading Dome Ark","#fff");
+    drawTerminalText(chineseStory ? "开始载入穹顶要塞" : "Start loading Dome Fortress","#fff");
     ctx.restore();
   } else if(seconds<11) {
     const loaded=Math.min(.8,(seconds-6)*.4);
@@ -5587,7 +5550,7 @@ function drawErrorRecovery(seconds) {
     ctx.globalAlpha=subtitleFade(seconds-.24);
     drawTerminalText(chineseStory ? "密钥管理权限已夺回。" : "Having successfully reclaimed authority over", "#8addae", .032, .43);
     drawTerminalText(chineseStory ? "重连程序已启动，" : "key management, we are now initiating a renewed", "#8addae", .032, .49);
-    drawTerminalText(chineseStory ? "正在尝试重返穹顶孤舟。" : "connection attempt to the Dome Ark.", "#8addae", .032, .55);
+    drawTerminalText(chineseStory ? "正在尝试重返穹顶要塞。" : "connection attempt to the Dome Fortress.", "#8addae", .032, .55);
     ctx.restore();
   } else if(seconds>=4.24 && seconds<6.24) {
     drawTerminalText(chineseStory ? "正在建立连接……" : "Connecting…","#8addae",.048);
@@ -5677,6 +5640,8 @@ function drawErrorEffects() {
 }
 
 let driftVisualRun, driftVisualTrack, driftVisualTime;
+let cameraSlide=0, cameraRush=0, speedLinePhase=0;
+const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
 let driftSamples=[];
 
 const fortressCueTime=60;
@@ -5761,8 +5726,8 @@ function drawDriftEffects(carPoint,groundY,intensity=0) {
         if(age<1.38) {
           const from=previous.anchors[wheel];
           const to=sample.anchors[wheel];
-          const lift=.17+.32*intensity;
-          const glow=(.35+.65*intensity)*sample.slip*(1-age/1.38);
+          const lift=.11+.19*intensity;
+          const glow=(.46+.42*intensity)*sample.slip*(1-age/1.38)**1.4;
           polygon([from,to,{...to,y:to.y+lift},{...from,y:from.y+lift}],
             wheel===0 ? "#8ae4ff" : "#d7a7ff",glow,"light");
         }
@@ -5771,8 +5736,10 @@ function drawDriftEffects(carPoint,groundY,intensity=0) {
     if(age>smokeLife || index%2) continue;
     for(const [wheel,anchor] of sample.anchors.entries()) {
       const spread=.14+age*(1.15+sample.slip+1.05*intensity);
-      const x=anchor.x-Math.sin(sample.heading)*age*2.1;
-      const z=anchor.z-Math.cos(sample.heading)*age*2.1;
+      const backwash=age*(2.1+sample.slip*1.7);
+      const sidewash=(wheel===0 ? -1 : 1)*age*sample.slip*.94;
+      const x=anchor.x-Math.sin(sample.heading)*backwash+Math.cos(sample.heading)*sidewash;
+      const z=anchor.z-Math.cos(sample.heading)*backwash-Math.sin(sample.heading)*sidewash;
       const y=anchor.y+age*.76;
       const pointAt=(dx,dy)=>({x:x+camera.cos*dx,y:y+dy,z:z-camera.sin*dx});
       const opacity=(.39+.23*intensity)*sample.slip*(1-age/smokeLife);
@@ -5960,6 +5927,10 @@ function draw(s,homePreview=null) {
   const sprayDuration=run?.nitro?.remaining>0 ? nitroDuration : quickTurboDuration;
   const nitroView=smoothMemory((sprayDuration-spray)/.24)*smoothMemory(spray/.4);
   const impact=demo ? 0 : run.impact;
+  const motionCamera=!demo && !run.memory && !run.transition && !chapterShot;
+  const slide=motionCamera ? cameraSlide : 0;
+  const rushFov=motionCamera && track.index!==7 && track.index!==errorWorld ? cameraRush : 0;
+  focal*=1-rushFov*.042-Math.abs(slide)*.028;
   const chase=(chapterShot?.distance ?? 0)+12+(track.index===7 ? 3.2 : speedVisual*1.5)+sweep*26+pullback*17+diveSweep*15+cityPullback*31+nitroView*4;
   const behind = point(Math.max(0,s-chase*Math.cos(angleDelta(point(s).h,h))));
   const chaseHeight=mix(groundY,car.y,.74)+5.3+nitroView*1.15+cityPullback*8+(chapterShot?.height ?? 0)+pullback*3.6+sweep*(profile?.lift ?? 0)+Math.sin(sceneTime*53)*impact*.34;
@@ -5979,8 +5950,8 @@ function draw(s,homePreview=null) {
   const pulseRoll=pulse*(.007*Math.sin(shakeTime*26)+.004*Math.sin(shakeTime*39));
   const pulsePitch=pulse*.0045*Math.sin(shakeTime*31);
   const cameraPitch=.118+(chapterShot?.pitch ?? 0)+falling*.069+diveSweep*.25+pulsePitch+blastShake*.53+shock*.024-driftBuild*.027-(climbing ? Math.atan2(point(s+17).y-point(s-17).y,34)*.77 : 0);
-  camera = homePreview ?? {pitchCos:Math.cos(cameraPitch),pitchSin:Math.sin(cameraPitch),x:car.x-Math.sin(h)*chase, y:cameraHeight,
-    z:car.z-Math.cos(h)*chase,sin:Math.sin(h),cos:Math.cos(h),
+  camera = homePreview ?? {pitchCos:Math.cos(cameraPitch),pitchSin:Math.sin(cameraPitch),x:car.x-Math.sin(h)*chase+Math.cos(h)*slide*.92, y:cameraHeight,
+    z:car.z-Math.cos(h)*chase-Math.sin(h)*slide*.92,sin:Math.sin(h),cos:Math.cos(h),
     rollSin:Math.sin(cameraLean+pulseRoll+cueShake+driftRoll+blastShake),rollCos:Math.cos(cameraLean+pulseRoll+cueShake+driftRoll+blastShake)};
   const sky = ctx.createLinearGradient(0,0,0,height*.56);
   const surfacing=track.index===2 && s>track.length-345;
@@ -6047,7 +6018,7 @@ function draw(s,homePreview=null) {
   if(demo || !run.competition) endingScene(s);
   if(track.index!==4 && track.index!==errorWorld && run?.previous && !demo && s<165) renderJoinedCourse(run.previous,false,s);
   if(!track.chapterTwo && !freeRace && (demo || !run.competition) && track.index!==4 && track.index!==5 && track.index!==7 && track.index!==errorWorld && track.length-s<transitionRange) renderJoinedCourse(nextTrack(track),true,s);
-  const lookAhead=track.index===4 ? 1240 : homePreview ? 520 : 315;
+  const lookAhead=track.index===4 ? 1240 : 315;
   const openFinalStretch=track.index===errorWorld && !run?.competition;
   const roadEnd=openFinalStretch ? Math.min(track.points.length-2,Math.floor((s+400)/4)*4) :
     track.index!==4 && approach>0 ? track.length :
@@ -6205,23 +6176,26 @@ function draw(s,homePreview=null) {
     ctx.fillStyle="rgba("+((tint>>16)&255)+","+((tint>>8)&255)+","+(tint&255)+","+veil+")";
     ctx.fillRect(0,0,width,height);
   }
-  const streakIntensity=fortress ? .27+.73*clamp(run.speed/95,0,1) : speedVisual*(track.index===7 ? .04 : .62);
+  const streakIntensity=fortress ? .27+.73*clamp(run.speed/95,0,1) :
+    Math.max(speedVisual*.62,rushFov*.75)*(track.index===7 ? .065 : 1);
   const rush=build*smoothMemory(((run?.speed ?? 0)-20)/80);
   const driftStreak=!demo && !run.memory && !run.transition && run.drift && !run.airborne ?
     run.driftBlend*smoothMemory((run.speed-18)/65) : 0;
-  if(streakIntensity>.06 || driftStreak>.06) {
+  if(!reducedMotion?.matches && (streakIntensity>.06 || driftStreak>.06)) {
     const opacity=clamp(streakIntensity*(.38+.31*rush)+.25*driftStreak,0,1);
     ctx.strokeStyle="rgba(172,230,255,"+opacity+")";
     ctx.lineWidth=fortress ? 2.25+1.05*rush : 1.6;
     ctx.beginPath();
-    for(let i=0;i<27+Math.round(38*rush+12*driftStreak);i++) {
+    const count=simpleGraphics ? 18 : 26+Math.round(24*rush+10*driftStreak);
+    const focusX=width*(.5+slide*.075);
+    for(let i=0;i<count;i++) {
       const angle=i*2.399;
-      const offset=.38+((hash(i+25)%1+sceneTime*2.2)%1)*.67;
+      const offset=.62+((hash(i+25)%1+speedLinePhase)%1)*.66;
       const spread=offset+rush*.13;
       const length=.055+streakIntensity*(.095+.23*rush+.22*driftBuild)+.12*driftStreak;
       const dx=Math.cos(angle)*width*.68, dy=Math.sin(angle)*height*.7;
-      ctx.moveTo(width/2+dx*spread,height*.52+dy*spread);
-      ctx.lineTo(width/2+dx*(spread+length),height*.52+dy*(spread+length));
+      ctx.moveTo(focusX+dx*spread,height*.52+dy*spread);
+      ctx.lineTo(focusX+dx*(spread+length),height*.52+dy*(spread+length));
     }
     ctx.stroke();
   }
@@ -6250,10 +6224,10 @@ let lastMinimap=null;
 
 const mainlineStageStories={
   0:"曾经流光溢彩的都市，霓虹灯牌明暗闪烁，大半楼宇已经被极光能量侵蚀，空气带着浑浊的微光。昔日喧嚣街道空无一人，只剩残破招牌在风中摇晃。你穿行在崩塌的楼宇之间，身后是正在死去的城市，前方是笼罩天地的诡异极光。你没有退路，引擎轰鸣是你唯一的应答。",
-  1:"离开城市，旷野在眼前铺开。连片风车缓慢转动，风穿过巨大叶片，发出沉闷呼啸。这片原野暂时还没有被极光彻底吞噬，但天边的极光正在缓慢蔓延。风推着车身向前，你看见远方地平线上，穹顶孤舟模糊的轮廓第一次浮现。",
+  1:"离开城市，旷野在眼前铺开。连片风车缓慢转动，风穿过巨大叶片，发出沉闷呼啸。这片原野暂时还没有被极光彻底吞噬，但天边的极光正在缓慢蔓延。风推着车身向前，你看见远方地平线上，穹顶要塞模糊的轮廓第一次浮现。",
   2:"大地开裂，陷落形成巨大断层，旧日水下通道裸露出来。潮湿的水汽弥漫在赛道四周，岩壁上残留着海水褪去留下的痕迹。极光的微光渗进幽深裂隙，四周安静得可怕。这里是大地的伤疤，圣土计划正在一点点改写这片土地原本的样貌。",
   3:"寒气席卷而来，连绵冰川横亘前路。冰层表面浮动着淡紫色极光流光，冰层之下封存着旧时代的痕迹。低温啃噬车身，极光在这里最为浓烈。这片冻土正在被计划改造，冰冷的光正在慢慢同化一切，你必须穿越这片冰封的屏障。",
-  6:"废弃的群星接口静静矗立，巨大发射架锈蚀残破，曾经望向星海的设施如今被极光笼罩。这里曾是人类奔赴远方的起点，现在却沦为圣土计划的观测站点。残破的雷达依旧在微弱运转，不断向穹顶孤舟传输着大地的数据。",
+  6:"废弃的群星接口静静矗立，巨大发射架锈蚀残破，曾经望向星海的设施如今被极光笼罩。这里曾是人类奔赴远方的起点，现在却沦为圣土计划的观测站点。残破的雷达依旧在微弱运转，不断向穹顶要塞传输着大地的数据。",
   4:"一座座层叠耸立的塔楼连成一片，这是靠近穹顶的前沿聚居地。这里的居民已经被极光影响，被迫接受要塞的秩序。街道压抑死寂，所有人都被禁锢在穹顶的规则之下。你疾驰穿过层层楼宇，距离目标，越来越近。",
   5:"巨大的云端要塞悬浮在头顶，穹顶遮蔽大片天空。极光从要塞核心向外扩散，所有的异变都源于此地。机关的低沉嗡鸣在空气里震荡，你已经抵达终点。冲破最后的封锁，摧毁核心，终止这场吞噬世界的极光圣土计划。"
 };
@@ -6297,7 +6271,7 @@ const mainlineDialogues={
     "出城的通路已经完成锁定，行进轨迹的偏差尚处在可控范围。",
     "沿途废墟障碍密布，我会时刻留意路况，谨慎地向前推进。",
     "这片伪装出来的温柔微光，很容易让人产生不切实际的错觉。",
-    "我始终保持清醒，一路前行的目标自始至终都是穹顶孤舟。",
+    "我始终保持清醒，一路前行的目标自始至终都是穹顶要塞。",
     "好吧，那就继续向前，尽快离开这片死寂荒芜的城区。"
   ],
   1:[
@@ -6306,7 +6280,7 @@ const mainlineDialogues={
     "天边延展的极光不断向外扩张，它侵蚀大地的范围还在增长。",
     "这片原野，是当下为数不多尚未被极光彻底异化的净土。",
     "可这份安宁只是短暂的假象，计划的侵蚀可不会就此止步呀。",
-    "在地平线的尽头，已经能够隐约看见穹顶孤舟朦胧的轮廓。",
+    "在地平线的尽头，已经能够隐约看见穹顶要塞朦胧的轮廓。",
     "横亘而来的阵风会持续推扯车身，你需要时刻把控车辆重心。",
     "我明白。风再乱，我也会稳住方向。",
     "原野视野开阔，可越是空旷，要塞带来的压迫感就越是深重。",
@@ -6365,12 +6339,12 @@ const mainlineDialogues={
     "旧时代望向浩瀚星空的憧憬，想来实在令人心生怅惘呀。",
     "我们此番奔赴，也是为了守护这份曾经望向星海的热忱。",
     "监测装置的扫描频次正在不断升高，我们已经暴露在视野中。",
-    "压迫感持续攀升，穹顶孤舟已经悬浮在不远的上空。",
+    "压迫感持续攀升，穹顶要塞已经悬浮在不远的上空。",
     "好呀，穿过这片废墟，前方城镇的轮廓已经清晰可见。"
   ],
   4:[
     "层层叠叠的塔楼向上堆叠，遮蔽了大半本该澄澈的天穹。",
-    "这里是穹顶孤舟向外延伸，最靠前的一处前沿聚居之地。",
+    "这里是穹顶要塞向外延伸，最靠前的一处前沿聚居之地。",
     "街巷之中一片静默，此地的居民都被严苛的秩序束缚，是吗？",
     "是的。他们被迫接受这一切，连离开的选择都没有。",
     "街巷各处布设着监测装置，我们疾驰之时需要尽量隐蔽。",
@@ -6400,7 +6374,7 @@ const mainlineDialogues={
     "我稳住车身姿态，尝试重新对接最初的密钥通行通道。",
     "信号正一点点回笼呀，错位的时空壁垒正在被我们击穿。",
     "我也看到了。幻境正在崩塌，天光回来了。",
-    "好呀，我们挣脱迷途桎梏，真正的穹顶孤舟就在前路显现。"
+    "好呀，我们挣脱迷途桎梏，真正的穹顶要塞就在前路显现。"
   ],
   7:[
     "你的信号很轻，像隔着一场梦。你还能听见我吗？",
@@ -6416,7 +6390,7 @@ const radioOpening={
   2:["信号在掉。你听得见吗？","听得见，有点杂音。","我切个频段试试。","好多了，你继续说。"],
   3:["进冰原了，车况怎么样？","仪表正常，路有点滑。","我帮你盯着前面的弯。","好，我稳一点。"],
   6:["基地入口已经标好。","收到，我看见发射架了。","雷达还在扫，抓紧通过。","明白，我继续往前。"],
-  4:["我接上千星城的地图了。","收到，这里的楼好密。","沿主路走，我盯着出口。","好，你给我报位。"],
+  4:["我接上星阙的地图了。","收到，这里的楼好密。","沿主路走，我盯着出口。","好，你给我报位。"],
   7:["车手，还在吗？","我在。这里好安静。","那就跟着我的声音走。","好，我听见了。"],
   8:["坐标又跳了，呼叫车手。","我在。前面的路在闪。","先别追坐标，盯住路面。","收到。别断线。"]
 };
@@ -6430,7 +6404,7 @@ const fortressRadio={
     ["还记得出城的时候吗？那时我只想着，先陪你开到原野。","现在回头看，我们已经走了这么远。"],
     ["风车转过一圈，影子就扫过整条路。我在地图上看了好久。","等回去，我们在风车下面站一会儿吧。"],
     ["从深海到冰川，你每次驶出黑暗，我这边都会重新亮起一个点。","原来你一直看着。难怪我每次都知道该往哪儿走。"],
-    ["千星城的灯已经看不清了。前面的云里，只有要塞的红光。","嗯。一路上那么多人等天亮，我会把剩下这段路走完。"],
+    ["星阙的灯已经看不清了。前面的云里，只有要塞的红光。","嗯。一路上那么多人等天亮，我会把剩下这段路走完。"],
     ["前面的震动是从要塞深处传来的。听得见吗？","听得见。现在换它等我了。"]
   ],
   long:[
@@ -6439,7 +6413,7 @@ const fortressRadio={
     ["在深海里，你的信号曾经消失过几秒。我连呼吸都忘了。","我也以为通讯断了。再听到你的声音时，我才发现自己握得有多紧。"],
     ["冰川上的光很漂亮。我一直想跟你说，又怕你分心。","我也看见了。等这场灾难过去，我们可以慢慢看。"],
     ["群星接口的人造过那么高的发射架。那时候，大家抬头看的是星星。","总有一天，我们抬头时会重新看见它们。"],
-    ["千星城那些没亮灯的窗户后面，一定还有人在等。","我知道。接下来这段路，也替他们走。"],
+    ["星阙那些没亮灯的窗户后面，一定还有人在等。","我知道。接下来这段路，也替他们走。"],
     ["穿过失真裂隙的时候，我差点认不出你的信号。可你还是回来了。","这一次也是。我会开到最后。"],
     ["红灯已经一路亮到云顶了。你听，那是整个要塞在震。","听见了。我们走了这么远，就为了让它停下。"]
   ]
@@ -6504,7 +6478,7 @@ function showRadioLine(panel,message,isPartner,age,duration,interference=false) 
         count++<2 ? '<span class="radio-interference">'+word+'</span>' : word);
     }
   }
-  panel.classList.toggle("philia",isPartner);
+  panel.classList.toggle("partner",isPartner);
   panel.style.opacity=String(Math.min(smoothMemory(age/.32),smoothMemory((duration-age)/.38)));
 }
 
@@ -6534,7 +6508,7 @@ function updateMainlineDialogue() {
   if(dialogue.connectionAt!==undefined && elapsed-dialogue.connectionAt<3.5) {
     panel.hidden=false;
     panel.style.opacity="";
-    panel.classList.remove("philia");
+    panel.classList.remove("partner");
     el("stage-dialogue-speaker").textContent="系统";
     el("stage-dialogue-text").textContent="正在夺回密钥掌控权，开始建立连接......";
     return;
@@ -6559,12 +6533,12 @@ function updateMainlineDialogue() {
 
 const mainlineAchievements={
   1:"风轮守望之地",
-  2:"向深水中的晨星",
+  2:"深渊藏着未熄的星",
   3:"冰封世界，无神冻土",
-  6:"《飞升者》",
+  6:"引擎叩响星门",
   4:"星河拂月，照无眠。",
   [errorWorld]:"零日漏洞",
-  5:"历经失却，隐痛沥血，天穹尚晦，仍应相搏。",
+  5:"纵使天穹未明，仍向长夜冲锋",
   7:"如果在终点，一个旅人......"
 };
 
@@ -6872,15 +6846,7 @@ function handleDriveKey(event) {
       el("versus-back").onclick();
       return;
     }
-    if(engineDrawOpen && event.code==="Escape" && !event.repeat) {
-      if(engineReveal) revealEngines(true);
-      else el("engine-back").onclick();
-      return;
-    }
-    if(garageOpen && event.code==="Escape" && !event.repeat) {
-      if(!el("engine-library").hidden) el("engine-library-back").onclick();
-      else el("garage-back").onclick();
-    }
+    if(garageOpen && event.code==="Escape" && !event.repeat) el("garage-back").onclick();
     if(!garageOpen && event.metaKey && event.code==="KeyQ") {
       event.preventDefault();
       if(!event.repeat) toggleDeveloperMode();
@@ -7192,12 +7158,7 @@ const chineseEndingPoem=`我看见了这位车手。
 前路依然在等你。`;
 
 function beginPoemEnding() {
-  const audio=el("ending-music");
-  audio.currentTime=0;
-  audio.muted=el("sound").getAttribute?.("aria-pressed")==="false";
-  const ending={elapsed:0,audio,failed:typeof audio.play!=="function"};
-  poemEnding=ending;
-  audio.play?.()?.catch(()=>{ending.failed=true;});
+  poemEnding={elapsed:0};
   const poem=el("ending-poem");
   poem.textContent=chineseStory ? chineseEndingPoem : endingPoem;
   poem.lang=chineseStory ? "zh-CN" : "en";
@@ -7211,12 +7172,8 @@ function beginPoemEnding() {
 function advancePoemEnding(dt) {
   const ending=poemEnding;
   ending.elapsed+=dt;
-  const {audio}=ending;
-  audio.muted=el("sound").getAttribute?.("aria-pressed")==="false";
-  const elapsed=ending.failed || audio.error ? ending.elapsed :
-    audio.ended ? poemDuration : (audio.currentTime || 0);
   const poem=el("ending-poem");
-  const progress=clamp(elapsed/poemDuration,0,1);
+  const progress=clamp(ending.elapsed/poemDuration,0,1);
   poem.style.transform="translateY("+(height-(height+(poem.offsetHeight||0))*progress)+"px)";
   poem.hidden=progress>=1;
   if(progress>=1) {
@@ -7291,11 +7248,12 @@ function frame(now) {
   ctx.setTransform(ratio,0,0,ratio,0,0);
   if(garageIntermission) {
     advanceRouteUnlock(Math.min(dt,.05));
-    sound?.update(track,nextTrack(track),run,"intermission",dt);
+    sound?.update(track,nextTrack(track),run,"pause",dt);
     drawGarage(dt);
     requestAnimationFrame(frame);
     return;
   }
+  if(state==="menu") sound?.updateMusic?.(mainlineSelection || mainlineLoading ? "select" : "home");
   if(state==="errorFailure") {
     run.failureClock+=dt;
     if(run.failureClock>=.8) {
@@ -7303,7 +7261,7 @@ function frame(now) {
       typeStoryLine(story,story.pages[story.page],el("error-failure-text"),dt,run.failureClock);
       el("error-failure-hint").hidden=false;
     }
-    sound?.update(track,nextTrack(track),run,"ending",dt);
+    sound?.update(track,nextTrack(track),run,"errorFailure",dt);
     requestAnimationFrame(frame);
     return;
   }
@@ -7314,12 +7272,20 @@ function frame(now) {
     return;
   }
   if(state==="story") {
+    sound?.updateMusic?.("story");
     drawStory(dt);
     requestAnimationFrame(frame);
     return;
   }
   const speedEffect=state==="menu" ? 0 : clamp((run.speed-28)/80,0,1);
-  const leanTarget=state==="menu" ? 0 : run.steering*(.022+run.driftBlend*.035);
+  const motionActive=state==="race" && !run.transition && !run.memory && !run.airborne &&
+    run.countdown<=0 && !reducedMotion?.matches && track.index!==7 && track.index!==errorWorld;
+  const slideTarget=motionActive ? clamp(angleDelta(run.velocityHeading,run.heading)*2.5,-1,1)*run.driftBlend : 0;
+  const rushTarget=motionActive ? smoothMemory((run.speed-42)/63) : 0;
+  cameraSlide=mix(cameraSlide,slideTarget,1-Math.exp(-8*dt));
+  cameraRush=mix(cameraRush,rushTarget,1-Math.exp(-4*dt));
+  if(state==="race") speedLinePhase=(speedLinePhase+dt*(.95+cameraRush*.92))%1;
+  const leanTarget=state==="menu" ? 0 : run.steering*(.022+run.driftBlend*.035)+cameraSlide*.053;
   cameraLean=mix(cameraLean,leanTarget,1-Math.exp(-7*dt));
   focal=height*(track.index===7 ? 1.02 : .92-speedEffect*.055);
   const cityLaunch=state==="race" ? run.cityLaunch ?? 0 : 0;

@@ -250,6 +250,10 @@ function createDepthRenderer() {
         float luminance=dot(source,vec3(.2126,.7152,.0722));
         vec3 chroma=mix(shadowTint,lightTint,smoothstep(.05,.78,luminance));
         vec3 graded=source*chroma+shadowTint*.021*(1.-smoothstep(.07,.46,luminance));
+        #ifndef SIMPLE_GRAPHICS
+        float midtone=smoothstep(.11,.38,luminance)*(1.-smoothstep(.70,1.46,luminance));
+        graded+=.085*midtone*(graded-vec3(dot(graded,vec3(.2126,.7152,.0722))));
+        #endif
         float aspect=length((screenUv-.5)*vec2(.83,1.));
         vec3 color=graded*base.a*(1.-.085*smoothstep(.28,.68,aspect))+bloom;
         gl_FragColor=vec4(clamp(color/max(alpha,.001),0.,3.),alpha);

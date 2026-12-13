@@ -2,60 +2,9 @@
 
 const raceSound = (() => {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  let context, master, effects, piano, ambience, noise, engine, road, tires, maps, waves, windmill, deepCurrent, sand, breeze;
-  const mainlineSelect=new window.Audio("mainline-select.mp3");
-  mainlineSelect.volume=.7;
-  const mainlineMusic=new window.Audio("mainline-menu.wav");
-  mainlineMusic.loop=true;
-  mainlineMusic.volume=.36;
-  mainlineMusic.preload="none";
-  const homeMusic=new window.Audio("home-menu.wav");
-  homeMusic.loop=true;
-  homeMusic.volume=.36;
-  homeMusic.preload="none";
-  let menuMusic=null;
-  let waitingForMainlineMusic=false;
-  mainlineSelect.addEventListener("ended",finishMainlineSelect);
-  const courseMusic=[
-    {index:4,media:new window.Audio("space-music.mp3"),volume:.50,loop:true,playing:false},
-    {index:2,media:new window.Audio("deep-sea-music.mp3"),volume:.50,loop:true,playing:false},
-    {index:5,media:new window.Audio("fortress-music.mp3"),volume:.48,loop:true,playing:false},
-    {index:0,media:new window.Audio("city-music.mp3"),volume:.50,loop:true,playing:false},
-    {index:1,media:new window.Audio("windmill-music.mp3"),volume:.50,loop:true,playing:false},
-    {index:3,media:new window.Audio("glacier-music.mp3"),volume:.58,loop:true,playing:false},
-    {index:8,media:new window.Audio("lost-time.mp3"),volume:.56,loop:false,playing:false},
-    {index:6,media:new window.Audio("launch-music.mp3"),volume:.50,loop:false,playing:false}
-  ];
-  for(const {media,loop} of courseMusic) {
-    media.preload="auto";
-    media.loop=loop;
-    media.volume=0;
-  }
-  const errorSoundtrack=courseMusic.find(soundtrack=>soundtrack.index===8);
-
-  function errorClock() {
-    const {media,failed}=errorSoundtrack;
-    if(failed || media.error || !Number.isFinite(media.duration)) return null;
-    return {position:media.ended ? media.duration : media.currentTime,duration:media.duration};
-  }
-
-  function pauseCourseMusic() {
-    for(const soundtrack of courseMusic) {
-      soundtrack.media.pause();
-      soundtrack.playing=false;
-    }
-  }
-
-  function resetCourseMusic() {
-    pauseCourseMusic();
-    errorSoundtrack.failed=false;
-    for(const {media} of courseMusic) {
-      if(media.currentTime>0) media.currentTime=0;
-      media.volume=0;
-    }
-  }
-
-  let pianoStep=0, pianoNext=0;
+  let context, master, effects, ambience, noise, engine, road, tires, maps, waves, windmill, deepCurrent, sand, breeze;
+  let musicBus, activeCue, musicVolume, musicStep=0, nextBeat=0;
+  let scoreVoices, musicOutput;
   let muted=false, lastTick=-1, lastMap=-1, nextAccent=0, lastUpdate=-1;
   try { muted=localStorage.getItem("apex-dream-muted")==="true"; } catch {}
   const control=document.getElementById("sound");
@@ -117,7 +66,25 @@ const raceSound = (() => {
       context=new Audio();
       master=gain(context.destination,muted ? 0 : .71);
       effects=gain(master,1);
-      piano=gain(master);
+      musicOutput=context.createDynamicsCompressor();
+      musicOutput.threshold.value=-8;
+      musicOutput.knee.value=8;
+      musicOutput.ratio.value=5;
+      musicOutput.connect(master);
+      scoreVoices={
+        pluck:context.createPeriodicWave(new Float32Array(6),
+          new Float32Array([0,1,.38,.08,.13,.03])),
+        glass:context.createPeriodicWave(new Float32Array(9),
+          new Float32Array([0,1,0,.18,0,.06,0,.13,.04])),
+        keys:context.createPeriodicWave(new Float32Array(7),
+          new Float32Array([0,1,.24,.09,.035,.025,.014])),
+        strings:context.createPeriodicWave(new Float32Array(8),
+          new Float32Array([0,1,.36,.24,.14,.095,.065,.04])),
+        horns:context.createPeriodicWave(new Float32Array(7),
+          new Float32Array([0,1,.57,.35,.12,.05,.027])),
+        choir:context.createPeriodicWave(new Float32Array(9),
+          new Float32Array([0,1,.19,.10,.31,.16,.05,.015,.01]))
+      };
       ambience=gain(effects);
       noise=context.createBuffer(1,context.sampleRate*4,context.sampleRate);
       const samples=noise.getChannelData(0);
@@ -277,86 +244,216 @@ const raceSound = (() => {
     }
   }
 
-  const bass=[50,45,47,42,43,38,43,45];
-  const harmony=[[57,62,66],[57,61,64],[59,62,66],[54,57,61],
-    [55,59,62],[54,57,62],[55,59,62],[57,61,64]];
-  const theme=[[78,78],[76,76],[74,74],[73,73],[71,71],[69,69],[71,71],[73,73],
-    [74,66],[69,71],[73,66],[69,66],[67,71],[69,66],[67,62],[64,73]];
+  // Each row voices one bar: bass, two inner voices, and a color tone.
+  const openChords=[[45,60,64,71],[41,57,64,67],[48,59,64,67],[43,57,62,69],
+    [45,60,65,72],[38,57,60,64],[41,60,64,69],[43,59,62,67]];
+  const darkChords=[[45,60,64,70],[46,58,61,65],[41,56,60,66],[40,56,62,65],
+    [45,57,63,67],[42,57,60,66],[41,56,62,65],[40,56,62,68]];
+  const resolvedChords=[[48,59,64,67],[43,57,62,69],[45,60,64,71],[41,57,60,64],
+    [38,57,60,64],[43,59,62,69],[48,59,64,67],[48,60,64,72]];
+  // Motif of the journey, with the gaps written into the melody.
+  const melody=[[null,76,71,72],[null,69,67,null],[74,null,76,79],[74,71,null,69],
+    [null,77,72,76],[null,74,69,72],[76,null,81,79],[74,71,67,null]];
+  const ascentMelody=[[69,null,72,76],[77,null,76,null],[79,81,null,84],[83,null,79,null],
+    [81,76,77,null],[74,null,77,76],[72,76,81,84],[83,79,74,null]];
+  const resolvedAscent=[[67,null,72,76],[74,null,76,79],[81,79,76,null],[77,null,72,69],
+    [74,77,null,81],[79,null,74,71],[76,79,null,84],[84,null,null,null]];
+  const homeChords=[[38,57,64,65],[46,57,62,65],[41,57,60,67],[48,55,62,64],
+    [43,58,62,69],[46,57,62,65],[45,55,61,64],[38,57,64,65]];
+  const homeTheme=[[null,69,74,null],[72,null,77,76],[72,67,null,69],[null,64,67,null],
+    [null,69,74,null],[77,null,81,79],[76,73,null,76],[74,null,null,null]];
+  const homeClimax=[[69,74,81,null],[79,null,77,74],[76,null,84,81],[79,76,null,72],
+    [74,79,86,null],[81,null,77,74],[76,79,null,73],[74,null,null,null]];
+  const selectHarmonies={
+    C:[36,55,64,71],
+    Am:[45,55,60,64],
+    F:[41,57,60,64],
+    G:[43,57,62,71]
+  };
+  const selectChords=["C","Am","F","G","C","G","Am","F",
+    "C","Am","F","G","C","F","G","C"].map(name=>selectHarmonies[name]);
+  const selectTheme=[[null,76,79,null],[81,null,76,72],[null,77,76,72],[74,null,71,null],
+    [76,null,72,67],[null,71,74,null],[76,72,69,null],[72,null,69,null],
+    [null,76,79,81],[84,null,83,79],[81,77,null,76],[74,null,71,null],
+    [76,null,79,72],[81,null,77,76],[74,71,null,67],[72,null,null,null]];
+  const hall=new Set(["home","story","launch","stars","recovery","fortress","collapse","ending"]);
+  const cues={
+    home:{bpm:66,chords:homeChords,voice:"keys",lead:.087,pulse:"sparse"},
+    select:{bpm:62,chords:selectChords,voice:"keys",lead:.080,pulse:"sparse",hold:2.5},
+    story:{bpm:66,chords:darkChords,voice:"sine",lead:.041,pulse:"sparse"},
+    city:{bpm:114,chords:openChords,voice:"triangle",lead:.055,pulse:"drive"},
+    fields:{bpm:96,chords:resolvedChords,voice:"sine",lead:.068,pulse:"gentle"},
+    ocean:{bpm:74,chords:openChords,voice:"sine",lead:.057,pulse:"sparse"},
+    glacier:{bpm:92,chords:openChords,voice:"sine",lead:.059,pulse:"gentle",octave:12},
+    launch:{bpm:128,chords:openChords,voice:"triangle",lead:.062,pulse:"drive"},
+    stars:{bpm:108,chords:resolvedChords,voice:"triangle",lead:.060,pulse:"drive"},
+    fracture:{bpm:122,chords:darkChords,voice:"triangle",lead:.034,pulse:"drive"},
+    recovery:{bpm:78,chords:resolvedChords,voice:"sine",lead:.065,pulse:"sparse"},
+    fortress:{bpm:138,chords:openChords,voice:"triangle",lead:.075,pulse:"drive"},
+    collapse:{bpm:64,chords:darkChords,voice:"sine",lead:.052,pulse:"sparse"},
+    dream:{bpm:71,chords:resolvedChords,voice:"sine",lead:.064,pulse:"sparse"},
+    ending:{bpm:76,chords:resolvedChords,voice:"sine",lead:.079,pulse:"gentle"},
+    shanghai:{bpm:124,chords:openChords,lead:.065,pulse:"drive"},
+    beijing:{bpm:98,chords:resolvedChords,lead:.075,pulse:"gentle"}
+  };
+  // Drum hits are placed on the eight eighth-note positions of a bar.
+  const drums={
+    electronic:{kick:[0,3,4,6],snare:[2,6],hat:[1,3,5,7],body:[100,45,.24,.24]},
+    launch:{kick:[0,2,4,6],snare:[2,6],hat:[1,3,5,7],body:[118,42,.30,.26]},
+    taiko:{kick:[0,3,4,7],snare:[4],hat:[],body:[108,42,.41,.29]},
+    fracture:{kick:[0,3,5],snare:[3,7],hat:[1,6],body:[82,35,.28,.21]},
+    club:{kick:[0,2,4,6],snare:[2,6],hat:[1,3,5,7],body:[122,48,.23,.27]},
+    ceremonial:{kick:[0,4],snare:[6],hat:[],body:[91,48,.39,.24]}
+  };
+  const arrangements={
+    home:{theme:homeTheme,climaxTheme:homeClimax},
+    select:{theme:selectTheme},
+    city:{voice:"triangle",drums:"electronic",theme:[[76,null,79,72],[74,72,null,69],[76,79,81,null],[79,null,74,71]]},
+    fields:{voice:"pluck",theme:[[72,76,79,null],[74,71,67,null],[69,72,76,72],[77,76,69,null]]},
+    ocean:{voice:"sine",theme:[[null,64,null,71],[null,null,69,null],[67,null,null,72],[null,74,null,67]]},
+    glacier:{voice:"glass",theme:[[72,null,76,71],[69,null,76,null],[79,76,null,71],[74,null,69,null]]},
+    stars:{voice:"choir",theme:[[67,null,72,76],[74,null,79,null],[76,79,84,null],[81,null,77,null]]},
+    launch:{voice:"horns",drums:"launch",theme:[[69,72,76,72],[77,76,72,null],[79,76,84,79],[83,79,74,null]]},
+    fortress:{voice:"horns",drums:"taiko",theme:[[69,72,76,81],[77,null,84,81],[79,84,88,86],[83,79,86,null]]},
+    dream:{voice:"keys",theme:[[76,null,72,null],[74,null,71,null],[72,76,null,null],[69,null,65,null]]},
+    fracture:{voice:"triangle",drums:"fracture",theme:[[69,null,70,76],[73,70,null,65],[66,null,72,68],[65,62,null,68]]},
+    shanghai:{voice:"glass",drums:"club",theme:[[76,71,72,76],[79,76,72,null],[76,79,84,83],[81,79,74,null]]},
+    beijing:{voice:"pluck",drums:"ceremonial",theme:[[67,72,74,76],[79,76,74,null],[72,74,76,79],[81,79,76,72]]}
+  };
+  const courseCues=["city","fields","ocean","glacier","stars","fortress","launch","dream","fracture","shanghai","beijing"];
 
-  function pianoNote(midi,at,volume,length) {
-    const release=at+length;
-    const hz=440*2**((midi-69)/12);
-    const voiceGain=gain(piano);
-    voiceGain.gain.setValueAtTime(.0001,at);
-    voiceGain.gain.exponentialRampToValueAtTime(volume,at+.014);
-    voiceGain.gain.exponentialRampToValueAtTime(volume*.30,at+.22);
-    voiceGain.gain.exponentialRampToValueAtTime(.0001,release);
-    for(const [multiple,level] of [[1,1],[2,.20],[3,.055]]) {
-      const harmonic=gain(voiceGain,level);
-      const voice=oscillator(harmonic,"sine",hz*multiple);
-      voice.start(at);
-      voice.stop(release+.015);
-      voice.onended=()=>{ voice.disconnect(); harmonic.disconnect(); };
+  function playScoreDrums(pattern,pulse,at,intensity) {
+    const delay=at-context.currentTime;
+    const [start,end,length,volume]=pattern.body;
+    if(pattern.kick.includes(pulse)) {
+      sweep(start,end,length,volume*intensity,"sine",musicBus,delay);
     }
-    // Disconnect the note envelope after its last partial ends.
-    const cleanup=oscillator(gain(voiceGain,0),"sine",40);
-    cleanup.start(at);
-    cleanup.stop(release+.022);
-    cleanup.onended=()=>{ cleanup.disconnect(); voiceGain.disconnect(); };
+    if(pattern.snare.includes(pulse)) {
+      burst(2480,570,.14,.099*intensity,"bandpass",musicBus,delay);
+      sweep(192,118,.10,.051*intensity,"triangle",musicBus,delay);
+    }
+    if(pattern.hat.includes(pulse)) {
+      burst(7800,3900,.054,.039*intensity,"highpass",musicBus,delay);
+    }
   }
 
-  function playCanon(now,active,volume) {
-    set(piano.gain,active ? .51*volume : 0,.22);
-    if(!active) {
-      pianoStep=0;
-      pianoNext=0;
+  function musicNote(note,at,volume,duration,type="sine",attack=.025) {
+    const level=gain(musicBus);
+    const voice=oscillator(level,scoreVoices[type] ? "sine" : type,440*2**((note-69)/12));
+    if(scoreVoices[type]) voice.setPeriodicWave(scoreVoices[type]);
+    level.gain.setValueAtTime(.0001,at);
+    level.gain.exponentialRampToValueAtTime(volume,at+attack);
+    level.gain.exponentialRampToValueAtTime(volume*.54,at+duration*.47);
+    level.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    voice.start(at);
+    voice.stop(at+duration);
+    voice.onended=()=>{voice.disconnect();level.disconnect();};
+  }
+
+  function updateMusic(id,volume=1) {
+    if(!context || context.state!=="running") return;
+    const now=context.currentTime;
+    if(activeCue!==id) {
+      if(musicBus) {
+        const previous=musicBus;
+        previous.gain.cancelScheduledValues(now);
+        set(previous.gain,0,.26);
+        setTimeout(()=>previous.disconnect(),1700);
+      }
+      activeCue=id;
+      musicBus=id ? gain(musicOutput) : null;
+      musicVolume=undefined;
+      musicStep=0;
+      nextBeat=now+.035;
+    }
+    if(!musicBus) return;
+    if(musicVolume!==volume) {
+      musicVolume=volume;
+      musicBus.gain.cancelScheduledValues(now);
+      set(musicBus.gain,1.32*volume,.28);
+    }
+    if(muted || document.hidden) {
+      nextBeat=now+.035;
       return;
     }
-    if(!pianoNext || pianoNext<now-.6) pianoNext=now+.045;
-    while(pianoNext<now+.27) {
-      const bar=Math.floor(pianoStep/4);
-      const pulse=pianoStep%4;
-      const chord=bar%8;
-      if(pulse===0) pianoNote(bass[chord],pianoNext,.076,2.3);
-      pianoNote(harmony[chord][[0,1,2,1][pulse]],pianoNext,.038,1.65);
-      if(pulse%2===0) pianoNote(theme[bar%theme.length][pulse/2],pianoNext+.035,.066,2.1);
-      pianoStep++;
-      pianoNext+=.63;
+    const cue=cues[id];
+    const arrangement=arrangements[id];
+    const drumPattern=drums[arrangement?.drums];
+    const beat=60/cue.bpm;
+    if(nextBeat<now) nextBeat=now+.02;
+    while(nextBeat<now+.12) {
+      const phraseBar=Math.floor(musicStep/8)%16;
+      const bar=phraseBar%8;
+      const pulse=musicStep%8;
+      const [bass,third,fifth,color]=cue.chords[phraseBar%cue.chords.length];
+      const driving=cue.pulse==="drive";
+      const sparse=cue.pulse==="sparse";
+      const orchestral=hall.has(id);
+      const rising=phraseBar>=4;
+      const climax=phraseBar>=8 && phraseBar<15;
+      const intensity=climax ? 1 : rising ? .74 : .50;
+      if(pulse===0) {
+        musicNote(bass-12,nextBeat,.105*intensity,beat*4.16,"sine",.15);
+        musicNote(third,nextBeat,.051*intensity,beat*4.15,"strings",beat*.58);
+        musicNote(color,nextBeat+.041,.041*intensity,beat*4.04,"strings",beat*.76);
+        if(orchestral) {
+          musicNote(fifth,nextBeat+.06,.038*intensity,beat*4.19,"choir",beat*.97);
+          musicNote(bass,nextBeat,.047*intensity,beat*4.12,"choir",beat*.71);
+        }
+        if(orchestral && (climax || phraseBar===0 && id==="fortress")) {
+          musicNote(bass,nextBeat,.075,beat*2.9,"horns",.11);
+          musicNote(fifth-12,nextBeat+.028,.048,beat*2.7,"horns",.16);
+        }
+      }
+      if(driving && (pulse===0 || pulse===3 || pulse===4 || pulse===6)) {
+        musicNote(bass-12,nextBeat,.139*intensity,beat*.52,"triangle",.012);
+      }
+      if(drumPattern) {
+        playScoreDrums(drumPattern,pulse,nextBeat,.40+.60*intensity);
+      } else if(orchestral && climax && pulse===0) {
+        sweep(96,39,.33,.16,"sine",musicBus,nextBeat-now);
+      }
+      if(orchestral && phraseBar===8 && pulse===0) {
+        burst(5700,670,1.65,.082,"highpass",musicBus,nextBeat-now);
+      }
+      if(!sparse || pulse===2 || pulse===6) {
+        const arpeggio=[fifth,color,third,fifth,color,fifth,third,color];
+        const accompaniment=driving && climax ? "strings" : "sine";
+        musicNote(arpeggio[pulse]+12,nextBeat,.039*intensity,beat*.91,accompaniment);
+      }
+      const highTheme=cue.chords===resolvedChords ? resolvedAscent : ascentMelody;
+      const phrase=climax ? arrangement?.climaxTheme ?? arrangement?.theme ?? highTheme :
+        arrangement?.theme ?? melody;
+      const lead=phrase[phraseBar%phrase.length][pulse/2];
+      if(lead!==null && lead!==undefined) {
+        const pitch=lead+(cue.octave ?? 0)+(climax && arrangement && !sparse && bar>=6 ? 12 : 0);
+        const leadVoice=arrangement?.voice ?? (orchestral && climax ? "horns" : cue.voice);
+        const hold=cue.hold ?? (leadVoice==="pluck" ? .88 : orchestral && climax ? 2.1 : 1.55);
+        musicNote(pitch,nextBeat,cue.lead*intensity,beat*hold,leadVoice,.065);
+        musicNote(pitch,nextBeat+beat*.68,cue.lead*.23*intensity,beat*1.5,"sine");
+        if(orchestral && climax) {
+          musicNote(pitch-12,nextBeat+.032,cue.lead*.59,beat*hold,"strings",.16);
+          musicNote(pitch,nextBeat+beat*1.37,cue.lead*.11,beat*1.5,"sine");
+        }
+      }
+      nextBeat+=beat/2;
+      musicStep++;
     }
   }
 
-  function update(course,next,run,state,dt=0) {
+  function update(course,next,run,state) {
     const racing=state==="race";
-    const transition=run.transition;
-    const soundtrackIndex=course.chapterTwo ? -1 : course.index>=9 ? 0 : course.index;
-    const leaving=transition && transition.kind!=="fortressIntro";
-    const outgoing=courseMusic.some(({index,media})=>index!==soundtrackIndex && media.volume>0);
-    for(const soundtrack of courseMusic) {
-      const {index,media,volume}=soundtrack;
-      const active=soundtrackIndex===index && state!=="menu";
-      if(index===8) {
-        const rate=run.speedScale;
-        if(media.playbackRate!==rate) media.playbackRate=rate;
-      }
-      const wanted=active && racing && run.countdown<=0 && !leaving && !outgoing;
-      media.muted=muted;
-      if(state==="pause") continue;
-      const envelope=wanted ? Math.min(volume,media.volume+volume*dt/1.1) :
-        Math.max(0,media.volume-volume*dt/1.45);
-      media.volume=envelope;
-      const playing=wanted || (soundtrack.playing && envelope>0);
-      if(playing && !soundtrack.playing && !media.ended) {
-        media.play().catch(()=>{soundtrack.failed=true;});
-      }
-      if(!playing && soundtrack.playing) media.pause();
-      soundtrack.playing=playing;
-      if(!active && !playing && media.currentTime>0) media.currentTime=0;
+    const transition=run.transition?.kind;
+    if(racing) {
+      const cutscene={lostTime:"fracture",errorReveal:"fracture",fortressExit:"recovery",
+        fortressIntro:"fortress",coreFall:"collapse"};
+      const cue=cutscene[transition] ?? (course.chapterTwo ? "story" : courseCues[course.index]);
+      const fading=["arrival","dive","racePortal"].includes(transition);
+      updateMusic(cue,fading ? .55 : run.countdown>0 ? .70 : 1);
+    } else if(state!=="menu") {
+      updateMusic(state==="ending" ? "ending" : state==="errorFailure" ? "collapse" : activeCue ?? null,
+        state==="pause" ? .22 : 1);
     }
-    const inDream=course.index===7 && state!=="menu" && state!=="ending";
-    const dreamGain=state==="victory" ? Math.max(0,((run.victoryTime ?? 3)-1.55)/1.45) :
-      Math.min(1,run.elapsed/1.1);
-    const dreamPlaying=inDream && !outgoing && !leaving && run.countdown<=0 && (racing || state==="victory" && dreamGain>0);
-    const custom=window.dreamMusic?.update(dreamPlaying,muted,inDream,(run.memory?.rate ?? 1)*run.speedScale,dreamGain);
     if(!context || context.state!=="running") return;
     const now=context.currentTime;
     if(now-lastUpdate<.032) return;
@@ -364,7 +461,6 @@ const raceSound = (() => {
     const dream=course.index===7 || run.transition?.kind==="coreFall";
     const fall=run.transition?.kind==="coreFall" ? Math.max(0,Math.min(1,run.transition.time/2.6)) : 0;
     set(effects.gain,(dream ? .5 : 1)*(1-fall),dream ? .18 : .48);
-    playCanon(now,dreamPlaying && !custom,dreamGain);
     set(ambience.gain,["lostTime","fortressExit"].includes(run.transition?.kind) ? 0 : racing ? .60 : .11,.25);
     const index=course.index>=9 ? 0 : course.index;
     const quiet=index===4 || index===5;
@@ -428,7 +524,7 @@ const raceSound = (() => {
       lastMap=index;
       nextAccent=now+(index===6 ? .3 : .65);
     }
-    if(!course.chapterTwo && index!==8 && tick===0 && now>=nextAccent) {
+    if(!course.chapterTwo && !transition && index!==8 && tick===0 && now>=nextAccent) {
       if(!muted) accent(index,fraction);
       nextAccent=now+[2.4,2.8,3.5,2.2,4.4,20,5.3,3.8][index]+Math.random()*1.35;
     }
@@ -436,70 +532,31 @@ const raceSound = (() => {
 
   control.onclick=()=>{
     muted=!muted;
-    mainlineSelect.muted=muted;
-    if(muted) {
-      menuMusic?.pause();
-      musicPrompt.hidden=true;
-    }
-    else resumeMenuMusic();
     label();
     try { localStorage.setItem("apex-dream-muted",String(muted)); } catch {}
-    if(!muted) {
-      unlock();
-      for(const {playing,media} of courseMusic) {
-        if(playing && media.paused && !media.ended) media.play().catch(()=>{});
-      }
-    }
+    if(!muted) unlock();
     if(context) set(master.gain,muted ? 0 : .71);
   };
   homeControl.onclick=control.onclick;
   if(!Audio) control.hidden=homeControl.hidden=true;
-  function finishMainlineSelect() {
-    waitingForMainlineMusic=false;
-    resumeMenuMusic();
-  }
-
-  function playMainlineSelect() {
-    if(muted) return;
-    waitingForMainlineMusic=true;
-    mainlineSelect.currentTime=0;
-    mainlineSelect.play().catch(finishMainlineSelect);
-  }
-
-  function resumeMenuMusic() {
-    if(menuMusic===mainlineMusic && waitingForMainlineMusic) return;
-    if(muted || !menuMusic?.paused) return;
-    const track=menuMusic;
-    track.play().then(()=>{
-      if(track===menuMusic) musicPrompt.hidden=true;
-    }).catch(error=>{
-      if(track===homeMusic && track===menuMusic && !muted && error.name==="NotAllowedError") {
-        musicPrompt.hidden=false;
-      }
-    });
-  }
-
-  const musicPrompt=document.getElementById("home-music-start");
-  musicPrompt.onclick=resumeMenuMusic;
-
-  function setMenuMusic(screen) {
-    const next=screen==="mainline" ? mainlineMusic : screen==="home" ? homeMusic : null;
-    if(next!==mainlineMusic && waitingForMainlineMusic) {
-      waitingForMainlineMusic=false;
-      mainlineSelect.pause();
+  // A user gesture may be required before the browser will let Web Audio play.
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden) updateMusic(null);
+  });
+  document.addEventListener("pointerdown",unlock);
+  document.addEventListener("keydown",unlock);
+  document.addEventListener("click",event=>{
+    const button=event.target.closest?.("button, summary, #story, #error-failure");
+    if(!button || button.disabled || button.closest("#mobile-controls")) return;
+    unlock();
+    if(muted || !context) return;
+    if(button.id==="story-start") {
+      sweep(412,520,.13,.13,"sine",master);
+      sweep(620,782,.22,.085,"sine",master,.055);
+    } else {
+      sweep(710,530,.065,.073,"sine",master);
+      sweep(1260,1410,.09,.036,"sine",master,.024);
     }
-    if(menuMusic===next) return;
-    if(menuMusic) {
-      menuMusic.pause();
-      menuMusic.currentTime=0;
-    }
-    musicPrompt.hidden=true;
-    menuMusic=next;
-    resumeMenuMusic();
-  }
-
-  // Browsers can defer audible playback until the first interaction.
-  window.addEventListener("click",resumeMenuMusic);
-  window.addEventListener("keydown",resumeMenuMusic);
-  return {unlock,update,play,pauseCourseMusic,resetCourseMusic,errorClock,playMainlineSelect,setMenuMusic};
+  },true);
+  return {unlock,update,updateMusic,play};
 })();
