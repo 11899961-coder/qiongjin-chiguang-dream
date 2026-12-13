@@ -7407,7 +7407,10 @@ let duelCourse;
 const duelEndpointKey="apex-duel-endpoint";
 
 el("duel-open").onclick=()=>{
-  try {el("duel-server").value=localStorage.getItem(duelEndpointKey) || el("duel-server").defaultValue;} catch {}
+  try {
+    const stored=localStorage.getItem(duelEndpointKey);
+    el("duel-server").value=stored && stored!=="https://carefully-pictures-bench-return.trycloudflare.com" ? stored : el("duel-server").defaultValue;
+  } catch {}
   el("duel-status").textContent="创建房间，或输入朋友发来的六位房间号。";
   duelDialog.showModal();
 };
@@ -7429,6 +7432,9 @@ async function duelRequest(endpoint,path,body) {
   try {
     const response=await fetch(endpoint+path,{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify(body),signal:controller.signal});
+    if(!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("房间服务器已离线或地址已失效，请更新房间服务地址。");
+    }
     const data=await response.json();
     if(!response.ok) throw new Error(data.error || "房间请求失败");
     return data;
