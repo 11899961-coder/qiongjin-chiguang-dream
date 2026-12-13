@@ -1681,3 +1681,24 @@ body.in-garage > header {display:none}
 #menu.home-screen .home-modes .card:focus,
 #menu.home-screen .home-modes .card:focus-visible {outline:none}
 #menu.home-screen .home-modes .card:focus-visible strong {text-shadow:0 0 18px #b9d7ffa6,0 2px 8px #050814}
+
+#achievement-gallery {position:fixed;inset:0;z-index:15;overflow:auto;padding:clamp(22px,5vw,72px);color:#edf3ff;background:radial-gradient(ellipse at 85% 0%,#45416d88,transparent 65%),linear-gradient(140deg,#101d33,#090f20)}
+#achievement-gallery header {display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:32px}
+#achievement-gallery h2 {font-family:"Songti SC",serif}
+#achievement-gallery-title {font-size:clamp(2.5rem,5vw,4.6rem);margin:0;letter-spacing:.16em}
+#achievement-gallery header p {color:#b8c7e2}
+#achievement-gallery-back {font:inherit;border:1px solid #d4dfff60;border-radius:8px;background:#23334d;color:#eaf2ff;padding:12px 20px;cursor:pointer;white-space:nowrap}
+.achievement-category {font-size:1.6rem;margin:30px 0 18px;color:#e7dbff}
+.achievement-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.achievement-card {position:relative;display:grid;grid-template-columns:52px 1fr;gap:10px 16px;align-content:start;padding:22px;border:1px solid #9faed32b;border-radius:14px;background:#19233b99;color:#9da9c2}
+.achievement-card.earned {border-color:#e2c28b6b;background:linear-gradient(130deg,#57415c66,#182c4599);color:#f5eeff;box-shadow:inset 0 1px #ffe6ac22}
+.achievement-card h3 {margin:0;font:600 1.23rem/1.65 "Songti SC",serif;overflow-wrap:anywhere}
+.achievement-card p {grid-column:2;margin:0;font-size:.91rem;line-height:1.7;color:#a6b6ce}
+.achievement-card small {grid-column:2;color:#8795ae}
+.achievement-card.earned small {color:#ffd792}
+.achievement-symbol {grid-row:span 3;align-self:start;color:#78829d;font-size:40px;line-height:1.15}
+.earned .achievement-symbol {color:#ffe3a4;text-shadow:0 0 22px #ffcd6d80}
+.achievement-card .rank-emblem {grid-row:span 3;width:46px;height:56px;margin:0;filter:saturate(.3);opacity:.55}
+.achievement-card.earned .rank-emblem {filter:none;opacity:1}
+#menu.home-screen > .home-modes {gap:clamp(9px,2.2vh,27px)}
+@media(max-height:420px) {#menu.home-screen > .home-modes {gap:3px} .achievement-card {padding:16px}}

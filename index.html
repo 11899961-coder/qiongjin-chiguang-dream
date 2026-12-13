@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>穹尽驰光 | 主线剧情</title><link rel="stylesheet" href="style.css?v=1f6bb8f575"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>穹尽驰光 | 主线剧情</title><link rel="stylesheet" href="style.css?v=4b495ca8f5"></head>
 <body>
 <!-- App launch presentation -->
 <style>
@@ -115,6 +115,7 @@
   <button id="versus-open" class="card" type="button" style="--tint:#34396b"><strong>开始对战</strong></button>
   <button id="engine-open" class="card" type="button" style="--tint:#514573"><strong id="engine-open-label">引擎抽卡</strong></button>
   <button id="garage-open" class="card" type="button" style="--tint:#554161"><strong>车辆改装</strong></button>
+  <button id="achievements-open" class="card" type="button"><strong>成就</strong></button>
   <button id="tutorial-open" class="card" type="button"><strong>新手教程</strong></button>
 </div>
 <div class="map-selection"><h2 id="map-selection-title">自由竞速</h2><button id="map-selection-back" type="button" hidden>返回主界面</button><button id="mainline-skip" type="button" hidden>跳关</button></div>
@@ -284,11 +285,18 @@
     <button id="mobile-dodge" type="button" data-drive-key="KeyF" hidden>躲避</button>
   </div>
 </div>
+<section id="achievement-gallery" hidden aria-labelledby="achievement-gallery-title">
+  <header><div><h2 id="achievement-gallery-title">成就</h2><p>每一段长路，都留下属于你的光。</p></div><button id="achievement-gallery-back" type="button">返回 · O</button></header>
+  <h2 class="achievement-category">主线旅程</h2>
+  <div id="achievement-mainline-list" class="achievement-grid"></div>
+  <h2 class="achievement-category">排位荣光</h2>
+  <div id="achievement-rank-list" class="achievement-grid"></div>
+</section>
 <script src="vendor/three.min.js"></script>
 <script src="renderer.js?v=90437d78b8"></script>
 <script src="dream-music.js"></script>
 <script src="sound.js"></script>
-<script src="game.js?v=809ec0831d"></script>
+<script src="game.js?v=2328de7916"></script>
 <div id="chapter-two-caption" hidden><strong></strong><p></p><small></small></div>
 <script src="chapter-two.js"></script>
 </body></html>

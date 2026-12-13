@@ -476,6 +476,22 @@ try {
   if(Number.isSafeInteger(savedPoints)) rankPoints=Math.max(0,Math.min(maximumRankPoints,savedPoints));
 } catch {}
 
+const achievementSaveKey="apex-achievement-collection";
+const rankAchievementSaveKey="apex-rank-achievement-peak";
+let earnedAchievements=new Set();
+let rankAchievementPeak=rankPoints;
+try {
+  const collection=JSON.parse(localStorage.getItem(achievementSaveKey));
+  if(Array.isArray(collection)) earnedAchievements=new Set(collection.filter(id=>typeof id==="string"));
+  const peak=Number(localStorage.getItem(rankAchievementSaveKey));
+  if(Number.isSafeInteger(peak)) rankAchievementPeak=Math.max(rankPoints,clamp(peak,0,maximumRankPoints));
+} catch {}
+function rememberAchievement(id) {
+  if(earnedAchievements.has(id)) return;
+  earnedAchievements.add(id);
+  try {localStorage.setItem(achievementSaveKey,JSON.stringify([...earnedAchievements]));} catch {}
+}
+
 function rankName() {
   const tier=Math.floor(rankPoints/rankTierSize);
   const division=Math.floor(rankPoints%rankTierSize/rankDivisionSize);
@@ -499,6 +515,8 @@ function updateRankDisplay() {
 function saveRank(points) {
   rankPoints=Math.min(maximumRankPoints,points);
   try {localStorage.setItem(rankSaveKey,String(rankPoints));} catch {}
+  rankAchievementPeak=Math.max(rankAchievementPeak,rankPoints);
+  try {localStorage.setItem(rankAchievementSaveKey,String(rankAchievementPeak));} catch {}
   updateRankDisplay();
 }
 
@@ -912,7 +930,7 @@ el("nitro-reset").onclick=()=>{
 
 el("game-reset").onclick=()=>confirmReset("重置游戏会清空主线和关卡记录、金币、引擎、保底及全部车辆养成。",()=>{
   const keys=[garageSaveKey,"apex-circuit-dream-v1","apex-mainline-progress","apex-mainline-finished",
-    "apex-engine-unlocked",onboardingKey,"apex-chapter-two","apex-story-language","apex-short-mainline",
+    achievementSaveKey,"apex-engine-unlocked",onboardingKey,"apex-chapter-two","apex-story-language","apex-short-mainline",
     "apex-turbo-mode","apex-assist-driving","apex-simple-graphics","apex-device-mode","apex-dream-muted"];
   try {
     for(const key of keys) localStorage.removeItem(key);
@@ -926,6 +944,7 @@ el("game-reset").onclick=()=>confirmReset("重置游戏会清空主线和关卡�
 },"确定删除游戏存档并重新开始？");
 
 function showMenu() {
+  el("achievement-gallery").hidden=true;
   leaveDuel();
   updateRankDisplay();
   garageIntermission=null;
@@ -6568,6 +6587,52 @@ const mainlineAchievements={
   7:"如果在终点，一个旅人......"
 };
 
+const rankAchievementNames=["初鸣破晓","银轮逐风","鎏金锋芒","钻耀天际","群星为冠","穹尽驰光"];
+function openAchievementGallery() {
+  if(state!=="menu" || mainlineLoading) return;
+  const mainlineCards=Object.entries(mainlineAchievements).sort(([a],[b])=>careerOrder.indexOf(Number(a))-careerOrder.indexOf(Number(b)));
+  // Older saves kept completed course records and mainline progress, but no arrival collection.
+  for(const [index] of mainlineCards) {
+    const position=careerOrder.indexOf(Number(index));
+    if(mainlineFinished || best[index] || position>=0 && position<mainlineUnlocked) rememberAchievement("mainline-"+index);
+  }
+  const createCard=(title,condition,unlocked,rankTier=null)=>{
+    const card=document.createElement("article");
+    card.className="achievement-card"+(unlocked ? " earned" : "");
+    const emblem=document.createElement("span");
+    emblem.className=rankTier===null ? "achievement-symbol" : "rank-emblem tier-"+rankTier;
+    emblem.setAttribute("aria-hidden","true");
+    if(rankTier===null) emblem.textContent="✦";
+    const name=document.createElement("h3");
+    name.textContent=title;
+    const requirement=document.createElement("p");
+    requirement.textContent=condition;
+    const status=document.createElement("small");
+    status.textContent=unlocked ? "已达成" : "未达成";
+    card.replaceChildren(emblem,name,requirement,status);
+    return card;
+  };
+  el("achievement-mainline-list").replaceChildren(...mainlineCards.map(([index,title])=>
+    createCard(title,"在主线剧情中抵达「"+tracks[index].name+"」。",earnedAchievements.has("mainline-"+index))));
+  el("achievement-rank-list").replaceChildren(...rankAchievementNames.map((title,tier)=>{
+    const points=tier*rankTierSize;
+    const unlocked=tier===0 ? mainlineFinished || earnedAchievements.has("rank-0") : rankAchievementPeak>=points;
+    if(unlocked) rememberAchievement("rank-"+tier);
+    return createCard(title,tier===0 ? "完成第一章，解锁排位竞速并获得青铜段位。" :
+      "排位竞速达到"+rankNames[tier]+" I（累计 "+points+" 分）。",
+      unlocked || earnedAchievements.has("rank-"+tier),tier);
+  }));
+  el("achievement-gallery").hidden=false;
+  el("menu").hidden=true;
+  el("achievement-gallery-back").focus?.();
+}
+el("achievements-open").onclick=openAchievementGallery;
+el("achievement-gallery-back").onclick=()=>{
+  el("achievement-gallery").hidden=true;
+  showMenu();
+  el("achievements-open").focus?.();
+};
+
 function updateAchievement() {
   const popup=el("achievement");
   const title=mainlineAchievements[track.index];
@@ -6576,6 +6641,7 @@ function updateAchievement() {
     !run.transition && !run.dreamArrival && run.countdown<=0 && age<5.5);
   popup.hidden=!visible;
   if(!visible) return;
+  rememberAchievement("mainline-"+track.index);
   const label=el("achievement-title");
   if(label.textContent!==title) {
     label.textContent=title;
@@ -6751,6 +6817,10 @@ function updateHud() {
 }
 
 function returnToPreviousScreen() {
+  if(!el("achievement-gallery").hidden) {
+    el("achievement-gallery-back").onclick();
+    return;
+  }
   const dialogs=Array.from(document.querySelectorAll?.("dialog[open]") ?? []);
   if(dialogs.length) {
     const dialog=dialogs.at(-1);
