@@ -5190,6 +5190,22 @@ function drawHomePreview(dt,fixedCity=false) {
   const previousTrack=track;
   track=tracks[fixedCity ? 0 : homeBackgroundMap];
   try {
+    if(track.index===4) {
+      const station=1040+age*5;
+      const target=point(station);
+      const angle=point(1040).h+(.50+(age-4)*.017);
+      const radius=225, altitude=245;
+      const pitch=Math.atan2(altitude,radius);
+      focal=height*.82;
+      depthRenderer?.setVehicleVisible(false);
+      draw(station,{
+        x:target.x-Math.sin(angle)*radius,y:target.y+altitude,
+        z:target.z-Math.cos(angle)*radius,sin:Math.sin(angle),cos:Math.cos(angle),
+        pitchSin:Math.sin(pitch),pitchCos:Math.cos(pitch),rollSin:0,rollCos:1
+      });
+      return;
+    }
+
     const [location,radius,altitude,angleOffset,landmark]=homePreviewShots[track.index][0];
     const indoors=track.index===4;
     const start=location<0 ? track.length+location : location<1 ? track.length*location : location;
@@ -5360,6 +5376,17 @@ function basePoint(distance,offset,up) {
 }
 
 function baseSection(a,b) {
+  if(state==="menu") {
+    // Open the roof only in the elevated menu view, revealing the deck between city districts.
+    const edge=baseHalfWidth;
+    polygon([basePoint(a,-edge,-.14),basePoint(b,-edge,-.14),
+      basePoint(b,edge,-.14),basePoint(a,edge,-.14)],"#4e6077",1,"metal");
+    for(const side of [-1,1]) {
+      polygon([basePoint(a,side*edge,0),basePoint(b,side*edge,0),
+        basePoint(b,side*edge,1.2),basePoint(a,side*edge,1.2)],"#90c9f3",.45,"light");
+    }
+    return;
+  }
   const climb=clamp(((a+b)*.5-track.cloudClimb+24)/24,0,1);
   const ceilingAt=distance=>mix(17,13,smoothMemory((distance-track.cloudClimb+24)/24));
   const shell=(left,low,right,high,color,material="metal",opacity=1)=>
