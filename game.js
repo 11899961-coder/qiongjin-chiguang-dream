@@ -1682,7 +1682,7 @@ function startDrivingPractice() {
   }
   start(0,null,null,true,practiceCourse);
   const [turn,secondTurn,drift,hairpin]=track.bends;
-  run.practice={turn,secondTurn,drift,hairpin,finish:track.length,drifted:false,boosted:false,boostReady:false};
+  run.practice={turn,secondTurn,drift,hairpin,finish:track.length,drifted:false,boosted:false,boostReady:false,turboUsed:false,turboReady:false};
   run.assistDriving=false;
   run.speedScale=1;
   run.nitro={charge:0,remaining:0};
@@ -1696,13 +1696,22 @@ function updateDrivingPractice() {
     lesson.drifted=true;
   }
   if(run.nitro.remaining>0) lesson.boosted=true;
+  if(run.quickTurbo?.remaining>0) lesson.turboUsed=true;
   if(run.s>=lesson.finish) {
     state="freeRaceResult";
     run.speed=0;
-    overlay("练习完成",lesson.drifted && lesson.boosted ? "星澜 · 漂移和喷射都完成了，准备上场吧。" :
-      "星澜 · 已跑到终点。还想练习漂移或氮气，随时可以再跑一圈。",[
+    overlay("练习完成",lesson.drifted && lesson.boosted && lesson.turboUsed ? "星澜 · 漂移、氮气和涡轮都完成了，准备上场吧。" :
+      "星澜 · 已跑到终点。还想练习漂移、氮气或涡轮，随时可以再跑一圈。",[
       ["再练一次",startDrivingPractice],["返回主界面",showMenu]
     ]);
+  } else if(run.s>=lesson.hairpin.end+650 && lesson.boosted) {
+    if(!lesson.turboReady) {
+      run.quickTurbo.charges=Math.max(1,run.quickTurbo.charges);
+      lesson.turboReady=true;
+    }
+    warning=lesson.turboUsed ?
+      "星澜 · 漂亮！其他模式每驾驶 8 秒获得一个涡轮，可以攒着用。涡轮和氮气都无法在主线剧情使用。" :
+      "星澜 · 接着试试涡轮！"+(mobile ? "点「涡轮」" : "按 Q")+"瞬间提速并喷射 1 秒。每驾驶 8 秒获得一个，不需要氮气瓶，主线剧情无法使用。";
   } else if(run.s>=lesson.hairpin.end+25) {
     if(!lesson.boostReady) {
       run.nitro.charge=1;
@@ -2380,7 +2389,7 @@ function stepDriving(dt) {
   const stopAt=nextBend && !bendConfirmed ? Math.max(0,nextBend.start-8) : Infinity;
   if(guided && stopAt<Infinity) run.speed=Math.min(run.speed,Math.sqrt(115*Math.max(0,stopAt-run.s)));
   const highSpeed = clamp(run.speed/75,0,1);
-  const turnRate = run.airborne ? .36 : mix(Math.min(1.04,run.speed*.0195),mix(2.82,2.24,highSpeed),run.driftBlend);
+  const turnRate = run.airborne ? .36 : 1.05*mix(Math.min(1.04,run.speed*.0195),mix(2.82,2.24,highSpeed),run.driftBlend);
   run.heading += run.steering*turnRate*clamp(run.speed/4,0,1)*dt;
   if(boosting && !run.airborne && !sliding) {
     const tangent=point(run.s+10).h;
