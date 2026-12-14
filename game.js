@@ -622,7 +622,7 @@ const garageUpgradeCost=100;
 const garageMaxLevel=5;
 const garageRaceReward=200, mainlineStageReward=300, mainlineClearReward=3000;
 const nitroPrice=1000, nitroDuration=6, nitroSpeed=450/3.6;
-const nitroChargeTimes=[20,18,17,16,15];
+const nitroChargeTimes=[22,20,19,18,17];
 const garageSaveKey="apex-vehicle-garage";
 let garageIntermission=null;
 
@@ -831,10 +831,10 @@ function updateGarageUI() {
   const level=garage.nitroLevel;
   const full=level===nitroChargeTimes.length;
   purchase.disabled=full || (!level && !maxed) || garage.coins<nitroPrice;
-  purchase.textContent=full ? "氮气瓶 5 级 · 15 秒充满" : !level && !maxed ?
+  purchase.textContent=full ? "氮气瓶 5 级 · 17 秒充满" : !level && !maxed ?
     "三个部件满级后解锁氮气瓶" : level ?
     `氮气瓶 ${level} 级 · ${nitroChargeTimes[level-1]} 秒 → ${nitroChargeTimes[level]} 秒 · 1,000 金币` :
-    "购买氮气瓶 · 20 秒充满 · 1,000 金币";
+    "购买氮气瓶 · 22 秒充满 · 1,000 金币";
   if(!full && (level || maxed) && garage.coins<nitroPrice) purchase.textContent+="（余额不足）";
 }
 
@@ -2391,16 +2391,21 @@ function stepDriving(dt) {
     warning = "准备出发";
     return;
   }
+  const autoDriving=run.autopilot || boostRemaining()>0;
+  if(boostRemaining()>0) {
+    run.uAssist=run.uEntry=null;
+    run.driftArmed=run.driftGrace=0;
+  }
   const previousS=run.s, previousLane=run.lateral;
   run.elapsed += dt;
   noticeTime -= dt;
   run.impact *= Math.exp(-8*dt);
   const turbo=run.speedScale>1 && !run.competition;
-  const guided=run.assistDriving && !run.autopilot;
+  const guided=run.assistDriving && !autoDriving;
   const nextBend=guided || turbo ? track.bends.find(bend=>bend.end>run.s) : null;
   const bendConfirmed=nextBend && run.confirmedBend===nextBend;
   const guidedDrift=Boolean((bendConfirmed || turbo && !guided && nextBend) && nextBend.drift && run.s>=nextBend.start-9 && !run.airborne);
-  const steer = run.autopilot || guided ? 0 : (track.chapterTwo && run.chapterMirror ? -1 : 1)*( (Number(keys.has("KeyD"))-Number(keys.has("KeyA"))) || mobileSteer);
+  const steer = autoDriving || guided ? 0 : (track.chapterTwo && run.chapterMirror ? -1 : 1)*( (Number(keys.has("KeyD"))-Number(keys.has("KeyA"))) || mobileSteer);
   const reversingDrift=steer*run.driftDirection<0 &&
     (run.driftGrace>0 || run.driftBlend>.02 || run.uAssist);
   if(reversingDrift) {
@@ -2419,7 +2424,7 @@ function stepDriving(dt) {
   else if(run.driftGrace>0) run.driftGrace = steer ? driftWindow : Math.max(0,run.driftGrace-dt);
   const sliding = guidedDrift || run.driftGrace>0 && !run.airborne;
   run.driftBlend = mix(run.driftBlend,Number(sliding),1-Math.exp(-(sliding ? 14 : 19)*dt));
-  const braking = !run.autopilot && keys.has("KeyS");
+  const braking = !autoDriving && keys.has("KeyS");
   run.steering = mix(run.steering,steer,1-Math.exp(-mix(steer ? 32 : 39,17,run.driftBlend)*dt));
 
 
@@ -2458,7 +2463,7 @@ function stepDriving(dt) {
   run.drift = Math.abs(slip)>.11 && run.speed>9 && run.driftBlend>.2 && !run.airborne;
 
   const tightBend = track.bends.find(bend=>bend.type===3 && run.s>=bend.start && run.s<bend.end);
-  if(!run.autopilot && !run.uAssist && tightBend && steer===tightBend.direction && sliding && run.drift &&
+  if(!autoDriving && !run.uAssist && tightBend && steer===tightBend.direction && sliding && run.drift &&
     Math.cos(angleDelta(point(run.s).h,run.velocityHeading))>.2) {
     const entry = run.uEntry?.bend===tightBend ? run.uEntry.offset : run.lateral;
     run.uAssist={name:tightBend.name,end:tightBend.end, lane:clamp(entry,-8.55,8.55), start:run.s,direction:tightBend.direction};
@@ -2466,7 +2471,7 @@ function stepDriving(dt) {
     noticeTime=1.2;
   }
   const assisted = Boolean(run.uAssist);
-  if(!assisted && !guided && !run.autopilot && !run.airborne && !run.curbSide &&
+  if(!assisted && !guided && !autoDriving && !run.airborne && !run.curbSide &&
       Math.abs(run.lateral)>roadHalfWidth-curbWidth-5) {
     const road=point(run.s);
     const side=Math.sign(run.lateral);
@@ -2511,7 +2516,7 @@ function stepDriving(dt) {
   }
   if(turbo && !guided) nextS=Math.min(drivingLimit,run.s+travel);
   if(guided) nextS=Math.min(drivingLimit,Math.max(run.s,stopAt),run.s+run.speed*dt);
-  if(run.autopilot) nextS=track.index===7 && !run.competition && !run.freeRace && !developerMode ? cruiseStep(dt) : Math.min(drivingLimit,run.s+run.speed*dt);
+  if(autoDriving) nextS=track.index===7 && !run.competition && !run.freeRace && !developerMode ? cruiseStep(dt) : Math.min(drivingLimit,run.s+run.speed*dt);
   if(track.index===7 && !run.competition && !run.freeRace && !developerMode) nextS=Math.min(nextS,track.length-1);
   if(track.index===errorWorld && !developerMode) {
     nextS=Math.min(nextS,run.s+speedLimit*dt);
@@ -2543,7 +2548,7 @@ function stepDriving(dt) {
     if(entered) run.uEntry={bend:entered,offset:mix(run.lateral,offset,(entered.start-run.s)/(nextS-run.s))};
     else if(run.uEntry && (nextS<run.uEntry.bend.start || nextS>=run.uEntry.bend.end)) run.uEntry=null;
   }
-  if(run.autopilot || guided || turbo) {
+  if(autoDriving || guided || turbo) {
     const pillar=run.core?.pillars.find(p=>!p.broken && p.s>=run.s-3 && p.s-run.s<(turbo ? 165 : 100));
     let targetLane=pillar?.lane ?? 0;
     if(turbo && !pillar) {
@@ -2556,7 +2561,7 @@ function stepDriving(dt) {
     const driftYaw=guidedDrift ? nextBend.direction*.26*run.driftBlend : 0;
     run.heading+=angleDelta(run.heading,center.h+driftYaw)*(1-Math.exp(-10*dt));
     run.velocityHeading=center.h;
-    if(guided || turbo && !run.autopilot) run.drift=guidedDrift && run.speed>9 && run.driftBlend>.2;
+    if(guided || turbo && !autoDriving) run.drift=guidedDrift && run.speed>9 && run.driftBlend>.2;
   }
   const side = Math.sign(offset);
   const relativeMotion = angleDelta(center.h,run.velocityHeading);
