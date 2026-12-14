@@ -9,7 +9,7 @@ const raceSound = (() => {
   mainlineMusic.loop=true;
   mainlineMusic.volume=.36;
   mainlineMusic.preload="none";
-  const homeMusic=new window.Audio("home-menu.wav");
+  const homeMusic=new window.Audio("home-menu.wav?v=600c0437cf");
   homeMusic.loop=true;
   homeMusic.volume=.36;
   homeMusic.preload="none";

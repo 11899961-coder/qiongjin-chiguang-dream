@@ -27,7 +27,7 @@ const carHalfWidth = 1.13;
 const carHalfLength = 2.20;
 
 const driftWindow = .52;
-const vehicleSpeedFactor=.9;
+const vehicleSpeedFactor=.9*.95;
 const topSpeedLimit=vehicleSpeedFactor*310/3.6;
 const errorWorld=8;
 const errorSpeedLimit=75*vehicleSpeedFactor;
@@ -608,7 +608,7 @@ const legendaryEngineTraits=[
   {chargeTime:10,trait:"氮气 10 秒充满"},
   {driftCharge:.02,trait:"漂移时每秒额外充能 2%"},
   {speed:40,acceleration:0,trait:"极速专精"},
-  {speed:20,acceleration:20,nitroTopSpeed:500/3.6*vehicleSpeedFactor,trait:"氮气极速 450 km/h · 喷射时拓宽视野"}
+  {speed:20,acceleration:20,nitroTopSpeed:500/3.6*vehicleSpeedFactor,trait:"氮气极速 427.5 km/h · 喷射时拓宽视野"}
 ];
 const engines=Object.entries(engineStats).flatMap(([rating,{names,speed,acceleration}])=>
   names.map((name,index)=>({id:rating+"-"+index,name,rating:Number(rating),speed,acceleration,
