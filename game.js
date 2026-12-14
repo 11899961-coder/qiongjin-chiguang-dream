@@ -27,9 +27,10 @@ const carHalfWidth = 1.13;
 const carHalfLength = 2.20;
 
 const driftWindow = .52;
-const topSpeedLimit=310/3.6;
+const vehicleSpeedFactor=.9;
+const topSpeedLimit=vehicleSpeedFactor*310/3.6;
 const errorWorld=8;
-const errorSpeedLimit=75;
+const errorSpeedLimit=75*vehicleSpeedFactor;
 const errorMusicDuration=101.193;
 const errorEntryDuration=22;
 const errorRevealDuration=2.2;
@@ -607,7 +608,7 @@ const legendaryEngineTraits=[
   {chargeTime:10,trait:"氮气 10 秒充满"},
   {driftCharge:.02,trait:"漂移时每秒额外充能 2%"},
   {speed:40,acceleration:0,trait:"极速专精"},
-  {speed:20,acceleration:20,nitroTopSpeed:500/3.6,trait:"氮气极速 500 km/h · 喷射时拓宽视野"}
+  {speed:20,acceleration:20,nitroTopSpeed:500/3.6*vehicleSpeedFactor,trait:"氮气极速 450 km/h · 喷射时拓宽视野"}
 ];
 const engines=Object.entries(engineStats).flatMap(([rating,{names,speed,acceleration}])=>
   names.map((name,index)=>({id:rating+"-"+index,name,rating:Number(rating),speed,acceleration,
@@ -621,7 +622,7 @@ let engineReveal=null;
 const garageUpgradeCost=100;
 const garageMaxLevel=5;
 const garageRaceReward=200, mainlineStageReward=300, mainlineClearReward=3000;
-const nitroPrice=1000, nitroDuration=6, nitroSpeed=450/3.6;
+const nitroPrice=1000, nitroDuration=6, nitroSpeed=450/3.6*vehicleSpeedFactor;
 const nitroChargeTimes=[22,20,19,18,17];
 const garageSaveKey="apex-vehicle-garage";
 let garageIntermission=null;
@@ -1368,19 +1369,19 @@ function raceFinishDistance(course=track) {
 
 function advanceCompetitivePace(race,dt) {
   race.clock+=dt;
-  race.playerPace=mix(race.playerPace,clamp(run.speed/run.speedScale,60,122),1-Math.exp(-dt/1.8));
+  race.playerPace=mix(race.playerPace,clamp(run.speed/(run.speedScale*vehicleSpeedFactor),60,122),1-Math.exp(-dt/1.8));
   if(race.clock<race.nextSurge || run.transition) return;
   race.nextSurge=race.clock+16+Math.random()*12;
   const candidates=race.opponents.filter(driver=>driver.stage===race.stage && !driver.respawnAt &&
     driver.finishTime===null && driver.s<=run.s+8 && run.s-driver.s<135*run.speedScale);
-  if(!candidates.length || Math.random()>=.82) return;
+  if(!candidates.length || Math.random()>=.62) return;
   race.surgeDriver=candidates[Math.floor(Math.random()*candidates.length)];
-  race.surgeUntil=race.clock+5;
+  race.surgeUntil=race.clock+4;
   race.cleanTime=0;
 }
 
 function competitivePace(race,driver,course,dt) {
-  const scale=run.speedScale;
+  const scale=run.speedScale*vehicleSpeedFactor;
   const opening=1-smoothMemory((race.clock-3)/5);
   const passing=race.clock<race.surgeUntil;
   const surging=passing && race.surgeDriver===driver;
@@ -1390,9 +1391,9 @@ function competitivePace(race,driver,course,dt) {
   const passPhase=race.clock*.26+driver.phase*.42;
   const formation=66*Math.sin(passPhase)-24+22*Math.cos(driver.phase)-46*cleanPass;
   const desiredGap=formation*(race.battle ? .42 : 1)*scale;
-  const pursuit=clamp((desiredGap-(driver.s-run.s))/scale*.18,-23,24);
-  const openingPace=opening*(18+8*Math.cos(driver.phase));
-  const target=clamp(race.playerPace+pursuit+openingPace-bendPace+(surging ? 42 : 0),58,surging ? 154 : 132)*scale;
+  const pursuit=clamp((desiredGap-(driver.s-run.s))/scale*.15,-23,16);
+  const openingPace=opening*(12+6*Math.cos(driver.phase));
+  const target=clamp(race.playerPace+pursuit+openingPace-bendPace+(surging ? 24 : 0),58,surging ? 138 : 124)*scale*.94;
   return mix(driver.pace,target,1-Math.exp(-(1.6+opening*1.6)*dt));
 }
 
@@ -1405,9 +1406,8 @@ function advanceRaceOpponents(dt) {
     const goal=raceFinishDistance(course);
     const limit=course.index===errorWorld ? errorSpeedLimit : topSpeedLimit;
     const finalLeg=opponent.stage===race.route.length-1;
-    const finalStretch=finalLeg ? clamp(opponent.s/goal,0,1) : 0;
     const target=Math.min(limit,opponent.speed);
-    const pace=target*run.speedScale*(finalLeg ? mix(.72,.45,smoothMemory(finalStretch/.63)) : .79);
+    const pace=target*run.speedScale*.79*.94;
     opponent.pace=opponent.stage===race.stage && !run.transition ?
       competitivePace(race,opponent,course,dt) : mix(opponent.pace,pace,1-Math.exp(-1.7*dt));
     let distance=opponent.pace*dt;
@@ -1415,9 +1415,9 @@ function advanceRaceOpponents(dt) {
       distance=Math.min(distance,Math.max(0,run.s-opponent.s-.01));
     }
     if(finalLeg) {
-      // Keep the finishing lane open for the player's pass, even after a long stop.
-      const finishHold=goal-28-Math.abs(opponent.lane)*3;
-      opponent.s=Math.min(finishHold,opponent.s+distance);
+      const remaining=goal-opponent.s;
+      opponent.s=Math.min(goal,opponent.s+distance);
+      if(opponent.s>=goal) opponent.finishTime=race.clock-dt+remaining/Math.max(opponent.pace,.001);
     } else if(opponent.s+distance<goal) {
       opponent.s+=distance;
     } else {
@@ -1641,7 +1641,7 @@ function stepFortressCore(previousS,dt=1/120) {
       core.blocker=core.shot=null;
       core.nextBlocker=Math.max(core.nextBlocker,run.elapsed+2);
     } else if(!core.shot && car.offset>5 && car.offset<26) {
-      run.speed=Math.min(run.speed,26*run.speedScale);
+      run.speed=Math.min(run.speed,26*vehicleSpeedFactor*run.speedScale);
     }
   }
   for(const pillar of core.pillars) {
@@ -1830,7 +1830,7 @@ function start(index,competition=null,portal=null,freeRace=false,courseOverride=
     if(portal) {
       run.transition=portal;
       run.countdown=0;
-      run.speed=portal.exitSpeed ?? 52*run.speedScale;
+      run.speed=portal.exitSpeed ?? 52*vehicleSpeedFactor*run.speedScale;
       if(!competition.battle) {
         run.s=competition.playerEntry;
         const entry=point(run.s);
@@ -2062,7 +2062,7 @@ function finish() {
     run.uAssist=run.uEntry=null;
     run.curbSide=0;
     run.heading=run.velocityHeading=run.cameraHeading=point(run.s).h;
-    run.speed=Math.min(run.speed,60*run.speedScale);
+    run.speed=Math.min(run.speed,60*vehicleSpeedFactor*run.speedScale);
     run.previous=null;
     run.driftArmed=run.driftGrace=0;
     if(occurred.kind==="fortressExit") {
@@ -2229,8 +2229,8 @@ function advanceTransition(dt) {
   if(progress>=1) finish();
 }
 
-const dreamFinishTime=195;
-const memoryMusicTime=82;
+const dreamFinishTime=195/vehicleSpeedFactor;
+const memoryMusicTime=82/vehicleSpeedFactor;
 
 function cruiseStep(dt) {
   if(!run.cruise) {
@@ -2433,14 +2433,14 @@ function stepDriving(dt) {
   const exhaustTune=(1+garage.levels.exhaust*garagePartStats.exhaust.percent/100)*(1+(installedEngine?.acceleration ?? 0)/100);
   const wallLoss=1-garage.levels.suspension*garagePartStats.suspension.percent/100;
   const boosting=boostRemaining()>0;
-  const speedLimit=run.practice ? 52 : (track.index===errorWorld ? errorSpeedLimit : topSpeedLimit)*run.speedScale*speedTune;
+  const speedLimit=run.practice ? 52*vehicleSpeedFactor : (track.index===errorWorld ? errorSpeedLimit : topSpeedLimit)*run.speedScale*speedTune;
   const boostLimit=run.duel ? nitroSpeed : installedEngine?.nitroTopSpeed ?? nitroSpeed;
   const effectiveLimit=boosting ? (run.quickTurbo?.remaining>0 ? Math.max(run.speed,boostLimit) : boostLimit) : speedLimit;
   const topSpeed = mix(topSpeedLimit,topSpeedLimit*(79/108),run.driftBlend)*run.speedScale*speedTune;
   const grade = point(run.s+1).y-point(run.s).y;
   const slopeForce = run.airborne ? 0 : -8.5*grade*Math.cos(angleDelta(point(run.s).h,run.heading));
-  const launch = 68*(1-clamp(run.speed/(54*run.speedScale),0,1))**1.25;
-  const engine = (34*(1-run.speed/topSpeed)+launch)*exhaustTune;
+  const launch = 68*vehicleSpeedFactor*(1-clamp(run.speed/(54*vehicleSpeedFactor*run.speedScale),0,1))**1.25;
+  const engine = (34*vehicleSpeedFactor*(1-run.speed/topSpeed)+launch)*exhaustTune;
   const acceleration = run.airborne ? 0 : (braking ? -61 : engine)+slopeForce;
   run.speed = boosting ? effectiveLimit : clamp(run.speed+acceleration*dt*run.speedScale,0,speedLimit);
   const stopAt=nextBend && !bendConfirmed ? Math.max(0,nextBend.start-8) : Infinity;
@@ -3355,7 +3355,7 @@ const memoryRoutes=[
   [5,memoryTracks[5].halls[0].start-125,memoryTracks[5].halls[0].start+710]
 ];
 const memoryDuration=dreamFinishTime-memoryMusicTime;
-const memoryReturnDuration=2;
+const memoryReturnDuration=2/vehicleSpeedFactor;
 const memoryClipDuration=(memoryDuration-memoryReturnDuration)/memoryRoutes.length;
 const smoothMemory=value=>{
   const t=clamp(value,0,1);
@@ -5332,12 +5332,11 @@ function advanceRival(dt) {
   const gap=run.s-rival.s;
   const targetGap=mix(95,7,finishRush);
   const pace=clamp(run.speed-18+(gap-targetGap)*mix(.62,2.3,finishRush)+finishRush*18,0,
-    mix(topSpeedLimit,topSpeedLimit+95,Math.sqrt(finishRush))*run.speedScale);
-  rival.speed=mix(rival.speed,pace,1-Math.exp(-5*dt));
+    mix(topSpeedLimit,topSpeedLimit+95*vehicleSpeedFactor,Math.sqrt(finishRush))*run.speedScale);
+  rival.speed=mix(rival.speed,pace*.94,1-Math.exp(-5*dt));
   rival.lane=mix(rival.lane,5.5+Math.sin(rival.s*.007)*1.8,1-Math.exp(-2*dt));
 
-  const passingLimit=Math.max(0,run.s-mix(4.8,6,finishRush));
-  const next=Math.min(passingLimit,rival.s+rival.speed*dt);
+  const next=Math.min(track.length,rival.s+rival.speed*dt);
   const touching=run.speedScale===1 && Math.abs(rival.s-run.s)<4.4 && Math.abs(rival.lane-run.lateral)<2.05 && !run.airborne;
   if(touching && !rival.contact) {
     run.speed*=.96;

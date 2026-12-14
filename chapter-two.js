@@ -197,7 +197,7 @@ chapterTwo=(()=>{
           {s:Math.max(0,run.s-73),lane:6,color:"#b07180"}];
       }
       for(const [i,car] of run.chapterPatrol.entries()) {
-        car.s=Math.min(track.length,car.s+dt*(i===0 ? 90 : 81)*run.speedScale);
+        car.s=Math.min(track.length,car.s+dt*(i===0 ? 90 : 81)*vehicleSpeedFactor*run.speedScale);
         if(Math.abs(car.s-run.s)<5 && Math.abs(car.lane-run.lateral)<2.5 && manual) impact(.78);
       }
       if(unstable && manual) run.height+=Math.sin(sceneTime*2.6)*.7;
@@ -209,7 +209,7 @@ chapterTwo=(()=>{
         const road=point(run.s);
         run.heading=run.velocityHeading=run.cameraHeading=road.h;
         run.height=road.y;
-        run.speed=30;
+        run.speed=30*vehicleSpeedFactor;
         run.lateral=0;
         notice="坠入裂隙 · 已返回检查点";
         noticeTime=3;
@@ -221,7 +221,7 @@ chapterTwo=(()=>{
     if(run.s<track.length) return;
     if(stage===6 && Math.abs(run.lateral)>5 && manual) {
       run.s=track.length-24;
-      run.speed=25;
+      run.speed=25*vehicleSpeedFactor;
       warning="对准中央核心，撞击以切断广播";
       return;
     }
