@@ -1763,7 +1763,7 @@ function updateDrivingPractice() {
     }
     warning=lesson.turboUsed ?
       "星澜 · 漂亮！其他模式每驾驶 8 秒获得一个涡轮，可以攒着用。涡轮和氮气都无法在主线剧情使用。" :
-      "星澜 · 接着试试涡轮！"+(mobile ? "点「涡轮」" : "按 Q")+"瞬间提速并喷射 1 秒。每驾驶 8 秒获得一个，不需要氮气瓶，主线剧情无法使用。";
+      "星澜 · 接着试试涡轮！"+(mobile ? "点「涡轮」" : "氮气未充满时按空格")+"瞬间提速并喷射 1 秒。每驾驶 8 秒获得一个，不需要氮气瓶，主线剧情无法使用。";
   } else if(run.s>=lesson.hairpin.end+25) {
     if(!lesson.boostReady) {
       run.nitro.charge=1;
@@ -6824,7 +6824,7 @@ function updateHud() {
   turboHud.hidden=!quickTurbo;
   if(quickTurbo) {
     const label=quickTurbo.remaining>0 ? "涡轮喷射" : quickTurbo.charges>0 ?
-      "Q 涡轮 ×"+quickTurbo.charges : "涡轮 · "+Math.ceil(quickTurboInterval-quickTurbo.clock)+" 秒";
+      "空格 涡轮 ×"+quickTurbo.charges : "涡轮 · "+Math.ceil(quickTurboInterval-quickTurbo.clock)+" 秒";
     if(turboHud.textContent!==label) turboHud.textContent=label;
   }
   if(nitro) {
@@ -6988,25 +6988,19 @@ function handleDriveKey(event) {
     }
     return;
   }
-  if(state==="race" && run.quickTurbo && event.code==="KeyQ" && !event.metaKey && !event.ctrlKey) {
+  if(state==="race" && (run.nitro || run.quickTurbo) && event.code==="Space") {
     event.preventDefault();
-    const turbo=run.quickTurbo;
-    if(!event.repeat && turbo.charges>0 && turbo.remaining<=0 && run.countdown<=0 &&
-        !run.transition && el("overlay").hidden) {
-      turbo.charges--;
-      turbo.remaining=quickTurboDuration;
-      run.speed=Math.max(run.speed,run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed);
-      sound?.play("arrival");
-    }
-    return;
-  }
-  if(state==="race" && run.nitro && event.code==="Space") {
-    event.preventDefault();
-    if(!event.repeat && run.countdown<=0 && !run.transition &&
-      run.nitro.charge>=1) {
-      run.nitro.charge=0;
-      run.nitro.remaining=nitroDuration;
+    if(event.repeat || run.countdown>0 || run.transition || !el("overlay").hidden || boostRemaining()>0) return;
+    const nitro=run.nitro;
+    if(nitro?.charge>=1) {
+      nitro.charge=0;
+      nitro.remaining=nitroDuration;
       if(run.competition?.nitroUses!==undefined) run.competition.nitroUses++;
+      sound?.play("arrival");
+    } else if(run.quickTurbo?.charges>0) {
+      run.quickTurbo.charges--;
+      run.quickTurbo.remaining=quickTurboDuration;
+      run.speed=Math.max(run.speed,run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed);
       sound?.play("arrival");
     }
     return;
@@ -7204,7 +7198,7 @@ function updateMobileControls() {
   el("mobile-dodge").hidden=!visible || track.index!==errorWorld;
   el("mobile-auto").hidden=Boolean(run?.competition || run?.practice || run?.duel);
   const turboButton=el("mobile-turbo");
-  turboButton.hidden=!visible || !run.quickTurbo;
+  turboButton.hidden=!visible || !run.quickTurbo || run.nitro?.charge>=1 || run.nitro?.remaining>0;
   turboButton.disabled=!(visible && run.quickTurbo?.charges>0 && !run.quickTurbo.remaining && run.countdown<=0);
   const nitroButton=el("mobile-nitro");
   nitroButton.hidden=!visible || !run.nitro;
