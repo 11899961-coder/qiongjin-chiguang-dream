@@ -2820,7 +2820,7 @@ function solid(p,w,l,h,colors,base=0,material="stone") {
     if(za<1 && zb<1 && zc<1 && zd<1) continue;
     faces.push({index,depth:((0+za)+zb)+zc+zd});
   }
-  faces.sort((a,b)=>b.depth-a.depth);
+  if(!depthRenderer || colors.some(color=>color.length===9 && color.slice(7)!=="ff")) faces.sort((a,b)=>b.depth-a.depth);
   for(const {index} of faces) {
     const [a,b,c,d]=solidFaces[index];
     polygon([vertices[a],vertices[b],vertices[c],vertices[d]],colors[index],1,material,undefined,
@@ -2848,6 +2848,7 @@ function clearOfRoad(p,radius,overpassDistance) {
       }
     }
   }
+  if(track.sceneryClearance.size>=32768) track.sceneryClearance.clear();
   track.sceneryClearance.set(key,clear);
   return clear;
 }
@@ -2893,6 +2894,37 @@ function sceneryPlots() {
     }
   }
   return track.plots;
+}
+
+function sceneryPlotList() {
+  if(!track.plotList) track.plotList=Array.from(sceneryPlots().values());
+  return track.plotList;
+}
+
+function nearSceneryPlot(point,radius,includePlotRadius=false) {
+  const cellSize=64;
+  if(!track.plotCells) {
+    track.plotCells=new Map();
+    track.maxPlotRadius=0;
+    for(const plot of sceneryPlotList()) {
+      const key=Math.floor(plot.p.x/cellSize)+","+Math.floor(plot.p.z/cellSize);
+      if(!track.plotCells.has(key)) track.plotCells.set(key,[]);
+      track.plotCells.get(key).push(plot);
+      track.maxPlotRadius=Math.max(track.maxPlotRadius,plot.radius);
+    }
+  }
+  const reach=radius+(includePlotRadius ? track.maxPlotRadius : 0);
+  for(let x=Math.floor((point.x-reach)/cellSize);x<=Math.floor((point.x+reach)/cellSize);x++) {
+    for(let z=Math.floor((point.z-reach)/cellSize);z<=Math.floor((point.z+reach)/cellSize);z++) {
+      const plots=track.plotCells.get(x+","+z);
+      if(!plots) continue;
+      for(const plot of plots) {
+        const distance=radius+(includePlotRadius ? plot.radius : 0);
+        if(Math.hypot(point.x-plot.p.x,point.z-plot.p.z)<distance) return true;
+      }
+    }
+  }
+  return false;
 }
 
 function foundation(p,w,l,rise=.35) {
@@ -3155,7 +3187,7 @@ function roadside(s, side) {
         break;
       }
       const tower=terrainPoint(s,side*34);
-      if(!clearOfRoad(tower,7.4) || [...sceneryPlots().values()].some(plot=>Math.hypot(plot.p.x-tower.x,plot.p.z-tower.z)<15)) break;
+      if(!clearOfRoad(tower,7.4) || nearSceneryPlot(tower,15)) break;
       foundation(tower,3.8,4.3);
       roadsideSolid(tower,3.5,4,12,palette("#dbd0ad","#8f7861","#f2e4cd"));
       roadsideSolid(tower,4.3,4.5,1.2,palette("#a66b4e","#77462f","#b67c59"),12);
@@ -3174,7 +3206,7 @@ function roadside(s, side) {
       roadsideSolid(p,1.35,1.7,.28,palette("#a0fff0","#449fc0","#ccfff2"),2.56);
       if(s%144===0) {
         const sub=terrainPoint(s,side*30);
-        if(!clearOfRoad(sub,7) || [...sceneryPlots().values()].some(plot=>Math.hypot(plot.p.x-sub.x,plot.p.z-sub.z)<16)) break;
+        if(!clearOfRoad(sub,7) || nearSceneryPlot(sub,16)) break;
         foundation(sub,4,6);
         solid(sub,1.1,1.4,5,palette("#426875","#254957","#69909c"));
         roadsideSolid(sub,5,11,3,palette("#cea95a","#7d733f","#f4d58e"),5);
@@ -3194,7 +3226,7 @@ function roadside(s, side) {
       roadsideSolid(p,1.15,1.6,.22,palette("#9bf1ff","#4eadd3","#d0fdff"),2.1);
       if(s%144===0) {
         const array=terrainPoint(s,side*32);
-        if(!clearOfRoad(array,9) || [...sceneryPlots().values()].some(plot=>Math.hypot(plot.p.x-array.x,plot.p.z-array.z)<18)) break;
+        if(!clearOfRoad(array,9) || nearSceneryPlot(array,18)) break;
         foundation(array,2,3);
         roadsideSolid(array,.65,.65,8,palette("#8b81bb","#59547e","#cec8eb"));
         for(const dx of [-1,1]) {
@@ -3690,6 +3722,7 @@ const landmarkPalettes=new Map();
 function landmarkPalette(color) {
   let palette=landmarkPalettes.get(color);
   if(!palette) {
+    if(landmarkPalettes.size>=4096) landmarkPalettes.clear();
     palette=[color,blendHex(color,"#152b45",.38),blendHex(color,"#152b45",.24),
       color,blendHex(color,"#e4d7e0",.25)];
     landmarkPalettes.set(color,palette);
@@ -4302,8 +4335,7 @@ function sceneryAccent(s,side) {
   if(track.index===5 || track.index===7 || s%48!==24) return;
   const offset=side*19.5;
   const p=terrainPoint(s,offset);
-  if(!clearOfRoad(p,2.9) || [...sceneryPlots().values()].some(plot=>
-    Math.hypot(p.x-plot.p.x,p.z-plot.p.z)<plot.radius+3.3)) return;
+  if(!clearOfRoad(p,2.9) || nearSceneryPlot(p,3.3,true)) return;
   const colors=[
     ["#64777e","#384d58","#3b4c5a","#56737a","#95b7b4"],
     ["#937359","#5a5944","#69604c","#807256","#c7ac76"],
@@ -7455,7 +7487,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  const maxFrameTime=state==="race" && (run?.autopilot || run?.memory) ? 1 : .05;
+  const maxFrameTime=state==="race" ? .25 : .05;
   const frameTime=last ? now-last : 0;
   const dt=clamp(frameTime/1000,0,maxFrameTime);
   updateResolution(frameTime);
@@ -7515,7 +7547,7 @@ function frame(now) {
     if(run.dreamArrival===0) jumpToFinalStretch();
   }
   if(state==="race" && !run.memory) {
-    const steps=Math.max(1,Math.ceil(dt*120));
+    const steps=Math.max(1,Math.ceil(dt*60));
     for(let i=0;i<steps && state==="race";i++) drive(dt*(run.autopilot && run.countdown<=0 && cityLaunch===0 ? 1 : slow)/steps);
   }
   if(!developerMode && !run?.competition && !run?.freeRace && state==="race" && track.index===7 && run.countdown<=0) {
