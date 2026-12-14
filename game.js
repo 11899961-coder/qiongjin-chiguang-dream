@@ -941,7 +941,7 @@ el("nitro-reset").onclick=()=>{
 
 el("game-reset").onclick=()=>confirmReset("重置游戏会清空主线和关卡记录、金币、引擎、保底及全部车辆养成。",()=>{
   const keys=[garageSaveKey,"apex-circuit-dream-v1","apex-mainline-progress","apex-mainline-finished",
-    achievementSaveKey,"apex-engine-unlocked",onboardingKey,"apex-chapter-two","apex-story-language","apex-short-mainline",
+    raceResultsSaveKey,achievementSaveKey,"apex-engine-unlocked",onboardingKey,"apex-chapter-two","apex-story-language","apex-short-mainline",
     "apex-home-background","apex-turbo-mode","apex-assist-driving","apex-simple-graphics","apex-device-mode","apex-dream-muted"];
   try {
     for(const key of keys) localStorage.removeItem(key);
@@ -1374,10 +1374,33 @@ function advanceCompetitivePace(race,dt) {
   race.nextSurge=race.clock+16+Math.random()*12;
   const candidates=race.opponents.filter(driver=>driver.stage===race.stage && !driver.respawnAt &&
     driver.finishTime===null && driver.s<=run.s+8 && run.s-driver.s<135*run.speedScale);
-  if(!candidates.length || Math.random()>=.62) return;
+  if(!candidates.length || Math.random()>=.72) return;
   race.surgeDriver=candidates[Math.floor(Math.random()*candidates.length)];
   race.surgeUntil=race.clock+4;
   race.cleanTime=0;
+}
+
+const raceResultsSaveKey="apex-ai-race-results";
+let recentRaceResults={race:[],elimination:[]};
+try {
+  const results=JSON.parse(localStorage.getItem(raceResultsSaveKey));
+  for(const mode of ["race","elimination"]) {
+    if(Array.isArray(results?.[mode])) recentRaceResults[mode]=results[mode].filter(value=>typeof value==="boolean").slice(-20);
+  }
+} catch {}
+function opponentStrength(race) {
+  if(race.battle) return 1;
+  const results=recentRaceResults[race.elimination ? "elimination" : "race"];
+  const rate=(7+results.filter(Boolean).length)/(10+results.length);
+  return clamp(1+(rate-.7)*.30,.94,1.06);
+}
+function recordRaceResult(race,won) {
+  if(race.battle || race.resultRecorded || developerMode) return;
+  race.resultRecorded=true;
+  const mode=race.elimination ? "elimination" : "race";
+  recentRaceResults[mode].push(won);
+  recentRaceResults[mode]=recentRaceResults[mode].slice(-20);
+  try {localStorage.setItem(raceResultsSaveKey,JSON.stringify(recentRaceResults));} catch {}
 }
 
 function competitivePace(race,driver,course,dt) {
@@ -1389,11 +1412,13 @@ function competitivePace(race,driver,course,dt) {
   const bend=course.bends.find(bend=>bend.end>=driver.s && bend.start<driver.s+65*scale);
   const bendPace=bend ? 3+bend.type*.45 : 0;
   const passPhase=race.clock*.26+driver.phase*.42;
-  const formation=66*Math.sin(passPhase)-24+22*Math.cos(driver.phase)-46*cleanPass;
+  const formation=66*Math.sin(passPhase)-8+22*Math.cos(driver.phase)-26*cleanPass;
   const desiredGap=formation*(race.battle ? .42 : 1)*scale;
-  const pursuit=clamp((desiredGap-(driver.s-run.s))/scale*.15,-23,16);
-  const openingPace=opening*(12+6*Math.cos(driver.phase));
-  const target=clamp(race.playerPace+pursuit+openingPace-bendPace+(surging ? 24 : 0),58,surging ? 138 : 124)*scale*.94;
+  const pursuit=clamp((desiredGap-(driver.s-run.s))/scale*.17,-23,22);
+  const openingPace=opening*(16+7*Math.cos(driver.phase));
+  const strength=race.aiStrength ?? opponentStrength(race);
+  const driverSkill=1+(driver.speed-88.5)*.0015;
+  const target=clamp(race.playerPace+pursuit+openingPace-bendPace+(surging ? 32 : 0),58,surging ? 146 : 130)*scale*strength*driverSkill;
   return mix(driver.pace,target,1-Math.exp(-(1.6+opening*1.6)*dt));
 }
 
@@ -1437,6 +1462,7 @@ function racePositions() {
 function finishElimination(rank) {
   const race=run.competition;
   race.rank=rank;
+  recordRaceResult(race,rank===1);
   state="raceResult";
   run.speed=0;
   const reward=rewardGarageCoins();
@@ -1582,6 +1608,7 @@ function finishRaceStage() {
   const rank=racePositions().findIndex(driver=>driver.player)+1;
   const splits=race.route.map((index,leg)=>tracks[index].name+" "+time(race.times[leg]));
   race.rank=rank;
+  recordRaceResult(race,rank===1);
   state="raceResult";
   run.speed=0;
   overlay("竞速模式 · 第 "+rank+" / 7 名","总用时 "+time(total)+reward+awardRank(rank===1)+"　｜　"+splits.join("　·　"),[
@@ -1818,6 +1845,7 @@ function start(index,competition=null,portal=null,freeRace=false,courseOverride=
   run.core=index===5 && !competition && !freeRace ? makeFortressCore() : null;
   el("eyebrow").textContent=competition?.battle ? "战斗模式" : competition?.elimination ? "淘汰赛" : competition ? "竞速模式" : freeRace ? "自由竞速" : "主线剧情";
   if(competition) {
+    if(competition.aiStrength===undefined) competition.aiStrength=opponentStrength(competition);
     if(competition.nextSurge===undefined) {
       competition.playerPace=72;
       competition.nextSurge=10+Math.random()*8;
