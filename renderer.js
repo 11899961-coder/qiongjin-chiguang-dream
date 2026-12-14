@@ -354,6 +354,7 @@ function createDepthRenderer() {
   const palette=new Map();
   function rgba(hex) {
     if(!palette.has(hex)) {
+      if(palette.size>=8192) palette.clear();
       const color=new T.Color(hex.slice(0,7));
       palette.set(hex,[color.r,color.g,color.b,hex.length===9 ? parseInt(hex.slice(7),16)/255 : 1]);
     }
@@ -385,62 +386,38 @@ function createDepthRenderer() {
     mesh.castShadow=!transparent && (kind==="stone" || kind==="metal");
     mesh.receiveShadow=!transparent && kind!=="light";
     scene.add(mesh);
-    const batch={geometry,unlit,positions:[],colors:[],uv:[],smoothNormals:[],capacity:0};
+    const batch={geometry,unlit,count:0,capacity:0};
     batches.set(key,batch);
     return batch;
   }
 
   const unlitAttributes=[["position",3],["color",4]];
   const litAttributes=[...unlitAttributes,["uv",2],["normal",3]];
-  const uploadAttributes=[...unlitAttributes,["uv",2]];
+  function reserveVertices(batch,required) {
+    if(required<=batch.capacity) return;
+    const capacity=Math.max(4096,2**Math.ceil(Math.log2(required)));
+    const attributes=batch.unlit ? unlitAttributes : litAttributes;
+    const previous=batch.geometry.attributes;
+    const replacements={};
+    for(const [name,size] of attributes) {
+      const values=new Float32Array(capacity*size);
+      if(previous[name] && batch.count) values.set(previous[name].array.subarray(0,batch.count*size));
+      replacements[name]=new T.BufferAttribute(values,size).setUsage(T.DynamicDrawUsage);
+    }
+    batch.geometry.dispose();
+    for(const [name,attribute] of Object.entries(replacements)) batch.geometry.setAttribute(name,attribute);
+    batch.capacity=capacity;
+  }
 
   function submit(batch) {
-    const count=batch.positions.length/3;
-    if(count>batch.capacity) {
-      batch.geometry.dispose();
-      batch.capacity=2**Math.ceil(Math.log2(count));
-      for(const [name,size] of (batch.unlit ? unlitAttributes : litAttributes)) {
-        batch.geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(batch.capacity*size),size).setUsage(T.DynamicDrawUsage));
-      }
-    }
-    batch.geometry.setDrawRange(0,count);
-    if(!count) return;
-    for(const [name] of (batch.unlit ? unlitAttributes : uploadAttributes)) {
-      const values=name==="position" ? batch.positions : name==="color" ? batch.colors : batch.uv;
+    batch.geometry.setDrawRange(0,batch.count);
+    if(batch.count) for(const [name,size] of (batch.unlit ? unlitAttributes : litAttributes)) {
       const attribute=batch.geometry.attributes[name];
-      attribute.array.set(values);
       attribute.updateRange.offset=0;
-      attribute.updateRange.count=values.length;
+      attribute.updateRange.count=batch.count*size;
       attribute.needsUpdate=true;
     }
-    if(batch.unlit) {
-      batch.positions.length=batch.colors.length=0;
-      return;
-    }
-    const normal=batch.geometry.attributes.normal;
-    const position=batch.positions;
-    const smooth=batch.smoothNormals;
-    const normals=normal.array;
-    for(let i=0;i<position.length;i+=9) {
-      if(smooth[i]!==undefined && smooth[i+3]!==undefined && smooth[i+6]!==undefined) {
-        for(let j=i;j<i+9;j++) normals[j]=smooth[j];
-        continue;
-      }
-      const ax=position[i+3]-position[i],ay=position[i+4]-position[i+1],az=position[i+5]-position[i+2];
-      const bx=position[i+6]-position[i],by=position[i+7]-position[i+1],bz=position[i+8]-position[i+2];
-      const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
-      const length=Math.hypot(nx,ny,nz)||1;
-      const flatX=nx/length,flatY=ny/length,flatZ=nz/length;
-      for(let j=i;j<i+9;j+=3) {
-        normals[j]=smooth[j] ?? flatX;
-        normals[j+1]=smooth[j+1] ?? flatY;
-        normals[j+2]=smooth[j+2] ?? flatZ;
-      }
-    }
-    normal.updateRange.offset=0;
-    normal.updateRange.count=position.length;
-    normal.needsUpdate=true;
-    batch.positions.length=batch.colors.length=batch.uv.length=batch.smoothNormals.length=0;
+    batch.count=0;
   }
 
   const rivalVehicles=new Map();
@@ -508,29 +485,41 @@ function createDepthRenderer() {
       const [r,g,b,a]=rgba(shade);
       const alpha=a*opacity;
       const batch=batchFor(kind,alpha<1);
-      if(batch.unlit) {
-        for(let i=1;i<projected.length-1;i++) {
-          const first=projected[0], middle=projected[i], last=projected[i+1];
-          batch.positions.push(first.x,first.y,-first.z,middle.x,middle.y,-middle.z,last.x,last.y,-last.z);
-          batch.colors.push(r,g,b,alpha,r,g,b,alpha,r,g,b,alpha);
-        }
-        return;
-      }
+      reserveVertices(batch,batch.count+(projected.length-2)*3);
+      const attributes=batch.geometry.attributes;
+      const positions=attributes.position.array;
+      const colors=attributes.color.array;
+      const uv=attributes.uv?.array;
+      const outputNormals=attributes.normal?.array;
       const dx=world[1].x-world[0].x, dz=world[1].z-world[0].z;
-      const vertical=Math.abs(world[2].y-world[0].y)>Math.hypot(world[2].x-world[0].x,world[2].z-world[0].z)*.58;
+      const vertical=!batch.unlit && Math.abs(world[2].y-world[0].y)>Math.hypot(world[2].x-world[0].x,world[2].z-world[0].z)*.58;
       const useWorldZ=vertical && Math.abs(dx)<Math.abs(dz);
       const tileSize=kind==="asphalt" ? 4.3 : kind==="terrain" ? 12 : kind==="facade" ? 38.4 : 5.2;
       for(let i=1;i<projected.length-1;i++) {
-        for(const index of [0,i,i+1]) {
-          const p=projected[index], v=world[index];
-          batch.positions.push(p.x,p.y,-p.z);
-          const normal=normals?.[index];
-          if(normal) {
-            const length=Math.hypot(normal.x,normal.y,normal.z)||1;
-            batch.smoothNormals.push(-normal.x/length,-normal.y/length,normal.z/length);
-          } else batch.smoothNormals.push(undefined,undefined,undefined);
-          batch.colors.push(r,g,b,alpha);
-          batch.uv.push((useWorldZ ? v.z : v.x)/tileSize,(vertical ? v.y : v.z)/tileSize);
+        let nx=0,ny=0,nz=0;
+        if(!batch.unlit) {
+          const first=projected[0], middle=projected[i], last=projected[i+1];
+          const ax=middle.x-first.x,ay=middle.y-first.y,az=first.z-middle.z;
+          const bx=last.x-first.x,by=last.y-first.y,bz=first.z-last.z;
+          nx=ay*bz-az*by;ny=az*bx-ax*bz;nz=ax*by-ay*bx;
+          const length=Math.hypot(nx,ny,nz)||1;
+          nx/=length;ny/=length;nz/=length;
+        }
+        for(let corner=0;corner<3;corner++) {
+          const index=corner===0 ? 0 : i+corner-1;
+          const p=projected[index];
+          const vertex=batch.count++;
+          const position=vertex*3, color=vertex*4;
+          positions[position]=p.x;positions[position+1]=p.y;positions[position+2]=-p.z;
+          colors[color]=r;colors[color+1]=g;colors[color+2]=b;colors[color+3]=alpha;
+          if(batch.unlit) continue;
+          const v=world[index], normal=normals?.[index];
+          const length=normal ? Math.hypot(normal.x,normal.y,normal.z)||1 : 1;
+          outputNormals[position]=normal ? -normal.x/length : nx;
+          outputNormals[position+1]=normal ? -normal.y/length : ny;
+          outputNormals[position+2]=normal ? normal.z/length : nz;
+          uv[vertex*2]=(useWorldZ ? v.z : v.x)/tileSize;
+          uv[vertex*2+1]=(vertical ? v.y : v.z)/tileSize;
         }
       }
     },
