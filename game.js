@@ -6300,11 +6300,15 @@ function draw(s,homePreview=null) {
   }
   if(depthRenderer) {
     const atmosphericTheme={...track,sky:blendHex(upper,neighbor.sky,fade),horizon:blendHex(lower,neighbor.horizon,fade),
-      hazeMix:fade,hazeTarget:neighbor.index};
+      hazeMix:fade,hazeTarget:neighbor.index,nitroTint:nitroView};
     const cameraOrigin=view(camera);
     const worldLight=view({x:camera.x-0.43,y:camera.y+.81,z:camera.z+.38});
     const lightDirection={x:worldLight.x-cameraOrigin.x,y:worldLight.y-cameraOrigin.y,z:worldLight.z-cameraOrigin.z};
     if(track.index===7) atmosphericTheme.horizon="#665b81";
+    if(nitroView>0) {
+      ctx.fillStyle="rgba(3,12,40,"+(nitroView*.56)+")";
+      ctx.fillRect(0,0,width,height);
+    }
     depthRenderer.draw(ctx,canvas.width,canvas.height,width,height,focal,atmosphericTheme,lightDirection,pulse,shakeTime);
   }
   for(const {marker,rank,color} of rivalMarkers) {

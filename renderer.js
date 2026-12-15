@@ -361,6 +361,8 @@ function createDepthRenderer() {
     return palette.get(hex);
   }
 
+  const nitroMapTint={value:0};
+
   function batchFor(kind,transparent) {
     const key=transparent ? "transparent" : kind;
     if(batches.has(key)) return batches.get(key);
@@ -375,6 +377,12 @@ function createDepthRenderer() {
         roughness:kind==="crystal" ? .58 : kind==="metal" ? .67 : kind==="asphalt" ? .87 : 1,
         metalness:kind==="crystal" ? .12 : kind==="metal" ? .25 : 0});
     material.onBeforeCompile=shader=>{
+      if(!unlit && kind!=="asphalt") {
+        shader.uniforms.nitroMapTint=nitroMapTint;
+        shader.fragmentShader="uniform float nitroMapTint;\n"+shader.fragmentShader;
+        shader.fragmentShader=shader.fragmentShader.replace("#include <tonemapping_fragment>",
+          "gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.28,.43,.85)+vec3(.008,.018,.055),nitroMapTint);\n#include <tonemapping_fragment>");
+      }
       shader.fragmentShader=shader.fragmentShader.replace("#include <fog_fragment>",
         T.ShaderChunk.fog_fragment.replace("mix( gl_FragColor.rgb, fogColor, fogFactor )",
           "mix( gl_FragColor.rgb, fogColor, fogFactor * 0.66 )"));
@@ -524,6 +532,7 @@ function createDepthRenderer() {
       }
     },
     draw(context,pixelWidth,pixelHeight,width,height,focal,theme,lightDirection,heartbeat=0,distortionTime=0) {
+      nitroMapTint.value=theme.nitroTint ?? 0;
       post.uniforms.heartbeat.value=heartbeat;
       post.uniforms.distortionTime.value=distortionTime;
       if(frameTarget.width!==pixelWidth || frameTarget.height!==pixelHeight) {
