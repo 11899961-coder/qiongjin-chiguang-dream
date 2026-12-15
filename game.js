@@ -511,7 +511,7 @@ function updateRankDisplay() {
   el("rank-max").disabled=!mainlineFinished;
   el("race-mode").disabled=!mainlineFinished;
   el("rank-name").textContent=mainlineFinished ? rankName() : "排位未解锁";
-  el("rank-points").textContent=!mainlineFinished ? "通关主线后，竞速赛胜利可获得排位积分" : rankPoints===maximumRankPoints ? rankPoints+" 分 · 已达最高段位" :
+  el("rank-points").textContent=!mainlineFinished ? "通关主线后，排位胜利可获得段位积分" : rankPoints===maximumRankPoints ? rankPoints+" 分 · 已达最高段位" :
     rankPoints+" 分 · "+(rankDivisionSize-rankPoints%rankDivisionSize)+" 分晋级";
   el("rank-progress").hidden=!mainlineFinished;
   el("rank-progress").value=rankPoints===maximumRankPoints ? rankDivisionSize : rankPoints%rankDivisionSize;
@@ -533,14 +533,14 @@ function saveRank(points) {
 
 function awardRank(won) {
   const match=run.competition;
-  if(!mainlineFinished || !won || !match || match.elimination || match.battle || match.rankAwarded) return "";
+  if(!mainlineFinished || !won || !match || !match.ranked || match.rankAwarded) return "";
   match.rankAwarded=true;
   if(rankPoints===maximumRankPoints) return " · 已达最高段位";
   const cleanBonus=match.scrapes<10 ? 10 : 0;
   const nitroBonus=match.nitroUses>=5 ? 5 : 0;
   const gained=Math.min(20+cleanBonus+nitroBonus,maximumRankPoints-rankPoints);
 
-  const breakdown=[["竞速胜利",20],["少于 10 次擦碰",cleanBonus],["使用至少 5 次氮气",nitroBonus]];
+  const breakdown=[["排位胜利",20],["少于 10 次擦碰",cleanBonus],["使用至少 5 次氮气",nitroBonus]];
   let remaining=gained;
   for(const entry of breakdown) {
     entry[1]=Math.min(entry[1],remaining);
@@ -1248,8 +1248,8 @@ let raceDrawToken=0;
 const eliminationInterval=35;
 const singleRaceCourses=new Map();
 
-function singleRaceCourse(index,battle=false) {
-  const distance=battle ? 10000 : 30000;
+function singleRaceCourse(index,battle=false,headToHead=false) {
+  const distance=battle || headToHead ? 10000 : 30000;
   const key=distance+":"+index;
   if(!singleRaceCourses.has(key)) {
     singleRaceCourses.set(key,makeTrack({...themes[index],exactLength:true},index,distance+(index===1 ? 48 : 0)));
@@ -1290,23 +1290,29 @@ function forkOffsetAt(fork,distance) {
 
 const battleTarget=20;
 
-function startSingleRace(index,battle=false) {
+function startSingleRace(index,battle=false,ranked=false,headToHead=false) {
   raceDrawToken++;
   el("race-draw").hidden=true;
   start(index,{
-    elimination:!battle,battle,knockouts:0,lap:1,route:[index],stage:0,times:[],clock:0,nextCut:eliminationInterval,
-    playerPace:72,opponents:raceDrivers.map((driver,order)=>({
+    elimination:!battle && !headToHead,battle,headToHead,ranked,scrapes:0,nitroUses:0,knockouts:0,lap:1,route:[index],stage:0,times:[],clock:0,nextCut:eliminationInterval,
+    playerPace:72,opponents:(headToHead ? raceDrivers.slice(0,1) : raceDrivers).map((driver,order)=>({
       ...driver,stage:0,s:0,pace:0,finishTime:null,phase:order*Math.PI/3,baseLane:driver.lane,respawnAt:0,pinTime:0
     }))
   });
 }
 
 function restartCompetition(race) {
-  if(race.elimination || race.battle) startSingleRace(race.route[0],race.battle);
-  else startRace(race.route);
+  if(race.elimination || race.battle || race.headToHead) startSingleRace(race.route[0],race.battle,race.ranked,race.headToHead);
+  else startRace(race.route,false,race.ranked);
 }
 
-function startRace(route,singleMode=false) {
+function startRankedRace() {
+  if(!mainlineFinished) return;
+  const modes=[false,true,"battle","headToHead"];
+  startRace(null,modes[Math.floor(Math.random()*modes.length)],true);
+}
+
+function startRace(route,singleMode=false,ranked=false) {
   sound?.setMenuMusic?.(null);
   if(route?.length===3 && new Set(route).size===3 && route.every(index=>raceMapPool.includes(index))) {
     raceDrawToken++;
@@ -1315,7 +1321,7 @@ function startRace(route,singleMode=false) {
       for(const image of coursePanoramas(course)) image.decode?.().catch(()=>{});
     }
     el("race-draw").hidden=true;
-    start(route[0],{route,stage:0,times:[],clock:0,scrapes:0,nitroUses:0,opponents:raceDrivers.map(driver=>({
+    start(route[0],{route,ranked,stage:0,times:[],clock:0,scrapes:0,nitroUses:0,opponents:raceDrivers.map(driver=>({
       ...driver,stage:0,s:0,pace:0,finishTime:null
     }))});
     return;
@@ -1327,7 +1333,8 @@ function startRace(route,singleMode=false) {
   el("versus-menu").hidden=true;
   const picker=el("race-draw");
   picker.hidden=false;
-  el("race-draw-title").textContent=singleMode==="battle" ? "战斗模式 · 抽取赛道" : singleMode ? "淘汰赛 · 抽取赛道" : "竞速模式 · 抽取赛道";
+  el("race-draw-title").textContent=(ranked ? "排位 · " : "")+
+    (singleMode==="headToHead" ? "对决赛 1v1 · 10 公里" : singleMode==="battle" ? "战斗模式" : singleMode ? "淘汰赛" : "竞速模式")+" · 抽取赛道";
   picker.classList.toggle("single-draw",Boolean(singleMode));
   el("race-reel-1").hidden=el("race-reel-2").hidden=Boolean(singleMode);
   if(state==="raceResult") el("overlay").hidden=true;
@@ -1345,8 +1352,8 @@ function startRace(route,singleMode=false) {
         if(locked===picks.length) {
           setTimeout(()=>{
             if(ticket!==raceDrawToken) return;
-            if(singleMode) startSingleRace(picks[0],singleMode==="battle");
-            else startRace(picks);
+            if(singleMode) startSingleRace(picks[0],singleMode==="battle",ranked,singleMode==="headToHead");
+            else startRace(picks,false,ranked);
           },650);
         }
         return;
@@ -1468,8 +1475,8 @@ function finishElimination(rank) {
   const reward=rewardGarageCoins();
   sound?.play("finish");
   overlay(rank===1 ? "淘汰赛冠军" : "淘汰赛 · 第 "+rank+" 名",
-    track.name+" · "+time(race.clock)+reward,[
-      ["重新抽图",()=>startRace(null,true)],["原赛道重赛",()=>startSingleRace(race.route[0])],
+    track.name+" · "+time(race.clock)+reward+awardRank(rank===1),[
+      ["重新匹配",()=>race.ranked ? startRankedRace() : startRace(null,true)],["原赛道重赛",()=>startSingleRace(race.route[0],false,race.ranked)],
       ["返回主界面",showMenu]
     ]);
 }
@@ -1510,12 +1517,14 @@ function advanceSingleRace(dt,previousS=run.s,previousLane=run.lateral) {
     }
     return;
   }
-  if(run.s>=goal) race.finishTime=race.clock;
+  if(run.s>=goal) race.finishTime=race.clock-dt+dt*clamp((goal-previousS)/Math.max(.0001,run.s-previousS),0,1);
   const positions=racePositions();
   if(positions[0].s>=goal) {
-    finishElimination(positions.findIndex(driver=>driver.player)+1);
+    if(race.headToHead) finishHeadToHead(positions.findIndex(driver=>driver.player)+1);
+    else finishElimination(positions.findIndex(driver=>driver.player)+1);
     return;
   }
+  if(race.headToHead) return;
   if(race.clock+1e-8<race.nextCut) return;
   race.nextCut+=eliminationInterval;
   const last=positions.at(-1);
@@ -1583,14 +1592,29 @@ function battleContact(race,driver,next,lane,previousS,previousLane,dt) {
   return true;
 }
 
+function finishHeadToHead(rank) {
+  const race=run.competition;
+  race.rank=rank;
+  recordRaceResult(race,rank===1);
+  state="raceResult";
+  run.speed=0;
+  const reward=rewardGarageCoins();
+  sound?.play("finish");
+  overlay(rank===1 ? "对决赛 · 胜利" : "对决赛 · 第 2 名",
+    track.name+" · 10 公里 · "+time(race.clock)+reward+awardRank(rank===1),[
+      ["重新匹配",()=>race.ranked ? startRankedRace() : startRace(null,"headToHead")],
+      ["原赛道重赛",()=>startSingleRace(race.route[0],false,race.ranked,true)],["返回主界面",showMenu]
+    ]);
+}
+
 function finishBattle() {
   const race=run.competition;
   state="raceResult";
   run.speed=0;
   sound?.play("finish");
   const reward=rewardGarageCoins();
-  overlay("战斗胜利",track.name+" · 击毁 "+battleTarget+" 辆 · "+time(race.clock)+reward,[
-    ["重新抽图",()=>startRace(null,"battle")],["原赛道重赛",()=>startSingleRace(race.route[0],true)],
+  overlay("战斗胜利",track.name+" · 击毁 "+battleTarget+" 辆 · "+time(race.clock)+reward+awardRank(true),[
+    ["重新匹配",()=>race.ranked ? startRankedRace() : startRace(null,"battle")],["原赛道重赛",()=>startSingleRace(race.route[0],true,race.ranked)],
     ["返回主界面",showMenu]
   ]);
 }
@@ -1612,7 +1636,7 @@ function finishRaceStage() {
   state="raceResult";
   run.speed=0;
   overlay("竞速模式 · 第 "+rank+" / 7 名","总用时 "+time(total)+reward+awardRank(rank===1)+"　｜　"+splits.join("　·　"),[
-    ["再抽三张",()=>startRace()],["原路线重赛",()=>startRace(race.route)],["返回主界面",showMenu]
+    ["重新匹配",()=>race.ranked ? startRankedRace() : startRace()],["原路线重赛",()=>startRace(race.route,false,race.ranked)],["返回主界面",showMenu]
   ]);
 }
 
@@ -1830,8 +1854,8 @@ function start(index,competition=null,portal=null,freeRace=false,courseOverride=
   window.dreamMusic?.rewind?.();
   if(!portal) sound?.resetCourseMusic();
   const useShort=shortMainline && !competition && !freeRace;
-  track = courseOverride ?? (competition ? (competition.elimination || competition.battle ?
-    singleRaceCourse(index,competition.battle) : rankedCourse(index)) : mainlineTrack(index,useShort));
+  track = courseOverride ?? (competition ? (competition.elimination || competition.battle || competition.headToHead ?
+    singleRaceCourse(index,competition.battle,competition.headToHead) : rankedCourse(index)) : mainlineTrack(index,useShort));
   run = {previous:null,dreamArrival:0,memoryCue:null,memory:null,autopilot:index===7 && !freeRace,rival:index===5 && !freeRace ? makeRival() : null,cruise:null,s:0, speed:0, elapsed:0, countdown:3, lateral:0, heading:0, velocityHeading:0, cameraHeading:0, height:track.points[0].y, verticalSpeed:0, airborne:false, pitch:0, impact:0, steering:0, driftArmed:0, driftGrace:0, driftDirection:0, driftBlend:0, uAssist:null, uEntry:null, transition:null, drift:false, curbSide:0};
   run.breakables={time:0,broken:new Set(),debris:[]};
   run.competition=competition;
@@ -1843,7 +1867,7 @@ function start(index,competition=null,portal=null,freeRace=false,courseOverride=
   run.speedScale=speedScale;
   run.confirmedBend=null;
   run.core=index===5 && !competition && !freeRace ? makeFortressCore() : null;
-  el("eyebrow").textContent=competition?.battle ? "战斗模式" : competition?.elimination ? "淘汰赛" : competition ? "竞速模式" : freeRace ? "自由竞速" : "主线剧情";
+  el("eyebrow").textContent=competition?.headToHead ? "对决赛 · 1v1" : competition?.battle ? "战斗模式" : competition?.elimination ? "淘汰赛" : competition ? "竞速模式" : freeRace ? "自由竞速" : "主线剧情";
   if(competition) {
     if(competition.aiStrength===undefined) competition.aiStrength=opponentStrength(competition);
     if(competition.nextSurge===undefined) {
@@ -1882,10 +1906,11 @@ function start(index,competition=null,portal=null,freeRace=false,courseOverride=
 }
 
 el("race-mode").onclick=()=>{
-  if(mainlineFinished) startRace();
+  startRankedRace();
 };
 el("elimination-mode").onclick=()=>startRace(null,true);
 el("battle-mode").onclick=()=>startRace(null,"battle");
+el("head-to-head-mode").onclick=()=>startRace(null,"headToHead");
 
 function overlay(title, detail, actions) {
   keys.clear();
@@ -2677,7 +2702,7 @@ function stepDriving(dt) {
   if(run.core) stepFortressCore(previousS,dt);
   if(run.transition?.kind==="coreFall") return;
   if(openFinalStretch && run.s>=track.bends.at(-1).end) warning="沿直道前进";
-  if(run.competition?.elimination || run.competition?.battle) {
+  if(run.competition?.elimination || run.competition?.battle || run.competition?.headToHead) {
     advanceSingleRace(dt,previousS,previousLane);
     return;
   }
@@ -6259,7 +6284,7 @@ function draw(s,homePreview=null) {
   }
   if(!demo && run.competition) {
     const goal=raceFinishDistance();
-    if(!run.competition.elimination && run.competition.stage<2 && s>=goal-380) drawFinishPortal(goal);
+    if(!run.competition.elimination && !run.competition.headToHead && !run.competition.battle && run.competition.stage<2 && s>=goal-380) drawFinishPortal(goal);
     const positions=racePositions();
     for(const [index,driver] of positions.entries()) {
       if(!driver.player && !driver.respawnAt && driver.stage===run.competition.stage && driver.finishTime===null) {
@@ -6773,8 +6798,8 @@ function openAchievementGallery() {
   el("achievement-rank-list").replaceChildren(...rankAchievementNames.map((title,tier)=>{
     const points=tier*rankTierSize;
     const unlocked=earnedAchievements.has("rank-"+tier);
-    return createCard(title,tier===0 ? "完成第一章，解锁排位竞速并获得青铜段位。" :
-      "排位竞速达到"+rankNames[tier]+" I（累计 "+points+" 分）。",
+    return createCard(title,tier===0 ? "完成第一章，解锁排位赛并获得青铜段位。" :
+      "排位赛达到"+rankNames[tier]+" I（累计 "+points+" 分）。",
       unlocked || earnedAchievements.has("rank-"+tier),tier);
   }));
   el("achievement-gallery").hidden=false;
@@ -6845,6 +6870,10 @@ function updateHud() {
   if(battle) {
     drift="击毁 "+battle.knockouts+" / "+battleTarget;
     distance="第 "+battle.lap+" 圈 · "+distance;
+  } else if(run.competition?.headToHead) {
+    const race=run.competition;
+    const rank=race.rank ?? racePositions().findIndex(driver=>driver.player)+1;
+    drift="对决赛 · 1v1 · 第 "+rank+" / 2 名";
   } else if(run.competition?.elimination) {
     const race=run.competition;
     const active=race.opponents.length+1;
