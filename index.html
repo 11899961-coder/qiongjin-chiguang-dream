@@ -102,7 +102,7 @@
         <button id="garage-grant" class="card" type="button" style="--tint:#645031">获得 10,000 金币</button>
         <button id="game-reset" class="card" type="button" style="--tint:#66394b">重置游戏</button>
         <button id="engine-reset" class="card" type="button" style="--tint:#55354c">清空所有引擎</button>
-        <button id="nitro-reset" class="card" type="button" style="--tint:#38414e">卸下氮气瓶并重置等级</button>
+        <button id="nitro-reset" class="card" type="button" style="--tint:#38414e">卸下大招核心并重置等级</button>
         <button id="garage-reset" class="card" type="button" style="--tint:#38414e">重置车辆改装</button>
         <button id="mainline-complete" class="card" type="button" style="--tint:#455573">完结第一章</button>
         <button id="achievements-clear" class="card" type="button" style="--tint:#66394b">清除成就</button>
@@ -269,7 +269,7 @@
 <div class="top"><div><strong id="track"></strong><div id="timer"></div></div><canvas id="map" width="152" height="112" aria-label="赛道小地图"></canvas></div>
 <div id="achievement" role="status" hidden><small>已达成</small><strong id="achievement-title"></strong><span class="achievement-stars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
 <div id="battle-alert" hidden></div><div id="turn"></div><div id="notice" role="status"></div>
-<div class="bottom"><div><strong id="speed">0</strong> <small id="speed-unit">km/h</small><div id="drift"></div><div id="nitro-hud" hidden><span id="nitro-label"></span><progress id="nitro-meter" max="1" aria-label="氮气"></progress></div><div id="turbo-hud" hidden></div><div id="assist-prompt"></div></div><div class="progress"><div id="stage-dialogue" hidden><strong id="stage-dialogue-speaker"></strong><span id="stage-dialogue-text"></span></div><div id="distance"></div><progress id="progress"></progress></div><small id="hud-controls">E 自动驾驶 · S 刹车 · Esc 暂停</small></div>
+<div class="bottom"><div><strong id="speed">0</strong> <small id="speed-unit">km/h</small><div id="drift"></div><div id="nitro-hud" hidden><span id="nitro-label"></span><progress id="nitro-meter" max="1" aria-label="大招"></progress></div><div id="turbo-hud" hidden></div><div id="assist-prompt"></div></div><div class="progress"><div id="stage-dialogue" hidden><strong id="stage-dialogue-speaker"></strong><span id="stage-dialogue-text"></span></div><div id="distance"></div><progress id="progress"></progress></div><small id="hud-controls">E 自动驾驶 · S 刹车 · Esc 暂停</small></div>
 </section>
 
 <div id="finale-caption" role="status" hidden></div>
@@ -287,7 +287,7 @@
     <button class="mobile-drift" type="button" data-drive-key="KeyW">漂移</button>
     <button type="button" data-drive-key="KeyS">刹车</button>
     <button id="mobile-turbo" type="button" data-drive-key="Space" hidden>涡轮</button>
-    <button id="mobile-nitro" type="button" data-drive-key="Space" hidden>氮气</button>
+    <button id="mobile-nitro" type="button" data-drive-key="Space" hidden>大招</button>
     <button id="mobile-auto" type="button" data-drive-key="KeyE" data-shift="true">自动</button>
     <button id="mobile-missile" type="button" data-drive-key="KeyE" hidden>发射</button>
     <button id="mobile-dodge" type="button" data-drive-key="KeyF" hidden>躲避</button>
@@ -304,7 +304,7 @@
 <script src="renderer.js?v=4f861c0555"></script>
 <script src="dream-music.js"></script>
 <script src="sound.js?v=5bec7a873b"></script>
-<script src="game.js?v=f8dec89323"></script>
+<script src="game.js?v=83b83f120d"></script>
 <div id="chapter-two-caption" hidden><strong></strong><p></p><small></small></div>
 <script src="chapter-two.js?v=780744d7e6"></script>
 </body></html>
