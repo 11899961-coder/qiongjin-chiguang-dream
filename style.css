@@ -1865,3 +1865,10 @@ body.in-garage > header {display:none}
   .engine-showcase-slide {animation:none}
   .engine-showcase-slide:first-child {opacity:1}
 }
+
+#drift-launch-caption {
+  position:absolute;left:50%;top:29%;pointer-events:none;white-space:nowrap;
+  font:700 clamp(28px,5.6vw,74px)/1.2 "Songti SC","Noto Serif CJK SC",serif;
+  letter-spacing:.18em;color:#d6eaff;text-shadow:0 0 12px #91d8ffb0,0 0 30px #c6b3ff80;
+  transform:translate(-50%,-50%);opacity:0;
+}

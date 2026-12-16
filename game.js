@@ -1847,7 +1847,7 @@ function updateDrivingPractice() {
     }
     warning=lesson.flew ?
       "星澜 · 全息翅膀展开了！大招在地面或空中释放都会飞行，自动驾驶，速度额外增加 25 km/h。主线剧情无法使用。" :
-      "星澜 · 大招已充满！现在"+(mobile ? "点「大招」" : "按空格")+"就会展开全息翅膀起飞，自动驾驶；地面和空中都可以。主线剧情无法使用。";
+      "星澜 · 大招已充满！现在"+(mobile ? "点「大招」" : "双击空格")+"就会展开全息翅膀起飞，自动驾驶；地面和空中都可以。主线剧情无法使用。";
   } else if(run.s>=lesson.dashBend.start-180) {
     if(!lesson.dashReady) {
       lesson.dashReady=true;
@@ -1855,8 +1855,8 @@ function updateDrivingPractice() {
       run.quickTurbo.charges=Math.max(run.quickTurbo.charges,1);
     }
     warning=lesson.dashed ? "星澜 · 漂移接涡轮前冲成功！出弯回正，前面再练习大招飞行。" :
-      run.s>=lesson.dashBend.end ? "星澜 · 出弯了！漂移结束后 0.9 秒内"+(mobile ? "点「涡轮」" : "按空格")+"，会加速并强力前冲，方向仍由你控制。主线剧情无法使用。" :
-      "星澜 · 前方右直角弯，先"+(mobile ? "点「漂移」并右转" : "按 W 再按 D")+"。出弯结束漂移后，立刻用涡轮，感受一次有力的前冲！";
+      run.s>=lesson.dashBend.end ? "星澜 · 出弯了！松开漂移键后 1 秒内"+(mobile ? "点「涡轮」" : "按空格")+"，会加速并强力前冲，方向仍由你控制。主线剧情无法使用。" :
+      "星澜 · 前方右直角弯，先"+(mobile ? "点「漂移」并右转" : "按 W 再按 D")+"。出弯松开漂移键后，1 秒内用涡轮，感受一次有力的前冲！";
   } else if(run.s>=lesson.hairpin.end+650 && lesson.boosted) {
     if(!lesson.turboReady) {
       run.quickTurbo.charges=Math.max(1,run.quickTurbo.charges);
@@ -1864,14 +1864,14 @@ function updateDrivingPractice() {
     }
     warning=lesson.turboUsed ?
       "星澜 · 漂亮！其他模式每驾驶 8 秒获得一个涡轮，可以攒着用。涡轮和大招都无法在主线剧情使用。" :
-      "星澜 · 接着试试涡轮！"+(mobile ? "点「涡轮」" : "大招未充满时按空格")+"瞬间提速并喷射 1 秒，自己控制方向。每驾驶 8 秒获得一个，不需要大招核心，主线剧情无法使用。";
+      "星澜 · 接着试试涡轮！"+(mobile ? "点「涡轮」" : "单击空格")+"瞬间提速并喷射 1 秒，自己控制方向。每驾驶 8 秒获得一个，不需要大招核心，主线剧情无法使用。";
   } else if(run.s>=lesson.hairpin.end+25) {
     if(!lesson.boostReady) {
       run.nitro.charge=1;
       lesson.boostReady=true;
     }
     warning=lesson.boosted ? "星澜 · 漂亮！主线比赛禁用大招，其他模式装上大招核心后就能用。" :
-      "星澜 · 训练大招已充满！"+(mobile ? "点「大招」" : "按空格")+"展开翅膀自动飞行，地面或空中都可以。主线不能使用大招。";
+      "星澜 · 训练大招已充满！"+(mobile ? "点「大招」" : "双击空格")+"展开翅膀自动飞行，地面或空中都可以。主线不能使用大招。";
   } else if(run.s>=lesson.hairpin.end) {
     warning="星澜 · 过了发夹弯，先把车摆正。前面是试喷直道。";
   } else if(run.s>=lesson.hairpin.start-155) {
@@ -2007,6 +2007,10 @@ function overlay(title, detail, actions) {
 }
 
 function pause() {
+  if(run?.pendingSpace) {
+    clearTimeout(run.pendingSpace.timer);
+    run.pendingSpace=null;
+  }
   if(run.duel) {
     overlay("双人对决仍在进行","房间计时继续。",[
       ["继续",()=>{el("overlay").hidden=true;}],["退出房间",showVersusMenu]
@@ -6503,11 +6507,16 @@ function draw(s,homePreview=null) {
   }
   if(dashKick>0) {
     ctx.save();
-    ctx.strokeStyle="rgba(183,239,255,"+(dashKick*.8)+")";
-    ctx.lineWidth=2;
+    const flare=ctx.createRadialGradient(width*.5,height*.52,width*.25,width*.5,height*.52,width*.72);
+    flare.addColorStop(0,"#9eeaff00");
+    flare.addColorStop(1,"rgba(160,203,255,"+(dashKick*.24)+")");
+    ctx.fillStyle=flare;
+    ctx.fillRect(0,0,width,height);
+    ctx.strokeStyle="rgba(211,246,255,"+(dashKick*.9)+")";
+    ctx.lineWidth=2.6;
     ctx.beginPath();
-    for(let i=0;i<18;i++) {
-      const angle=i*Math.PI/9;
+    for(let i=0;i<28;i++) {
+      const angle=i*Math.PI/14;
       const x=Math.cos(angle)*width*.48,y=Math.sin(angle)*height*.47;
       ctx.moveTo(width*.5+x*.83,height*.52+y*.83);
       ctx.lineTo(width*.5+x*1.23,height*.52+y*1.23);
@@ -6980,6 +6989,14 @@ function updatePracticePrompt(field,text,lesson) {
 }
 
 function updateHud() {
+  const dashCaption=el("drift-launch-caption");
+  const dashAge=run.elapsed-(run.dashCueAt ?? -Infinity);
+  const dashVisible=state==="race" && canUseBoostMechanics() && !run.transition && dashAge>=0 && dashAge<1.1;
+  dashCaption.hidden=!dashVisible;
+  if(dashVisible) {
+    dashCaption.style.opacity=String(.76*smoothMemory(dashAge/.08)*smoothMemory((1.1-dashAge)/.4));
+    dashCaption.style.transform="translate(-50%,-50%) scale("+(1+.10*smoothMemory(dashAge/.24))+")";
+  }
   el("memory-skip").hidden=!(state==="race" && track.index===7 && run.memory);
   const errorHud=track.index===errorWorld;
   const memory=run.memory && state!=="victory" ? memoryView() : null;
@@ -7043,7 +7060,7 @@ function updateHud() {
   }
   if(nitro) {
     const label=nitro.remaining>0 ? "大招喷射 · "+Math.ceil(nitro.remaining)+" 秒" :
-      nitro.charge>=1 ? "大招就绪 · 空格" : "大招充能 · "+Math.floor(nitro.charge*100)+"%";
+      nitro.charge>=1 ? "大招就绪 · 双击空格" : "大招充能 · "+Math.floor(nitro.charge*100)+"%";
     const field=el("nitro-label");
     if(field.textContent!==label) field.textContent=label;
     const meter=el("nitro-meter");
@@ -7178,6 +7195,72 @@ function returnToPreviousScreen() {
   else showMenu();
 }
 
+function canActivateBoost() {
+  return state==="race" && canUseBoostMechanics() && run.countdown<=0 &&
+    !run.transition && el("overlay").hidden && boostRemaining()<=0;
+}
+
+function activateUltimate() {
+  if(!canActivateBoost() || !(run.nitro?.charge>=1)) return;
+  run.nitro.charge=0;
+  run.nitro.remaining=nitroDuration;
+  run.holoFlight={start:run.elapsed};
+  run.airborne=true;
+  run.verticalSpeed=Math.max(0,run.verticalSpeed);
+  run.uAssist=run.uEntry=null;
+  run.speed=(run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed)+25/3.6;
+  if(run.competition?.nitroUses!==undefined) run.competition.nitroUses++;
+  sound?.play("arrival");
+}
+
+function activateTurbo(dashEligible=run.elapsed-(run.lastWRelease ?? -Infinity)<=1) {
+  if(!canActivateBoost() || !(run.quickTurbo?.charges>0)) return;
+  run.quickTurbo.charges--;
+  run.quickTurbo.remaining=quickTurboDuration;
+  run.quickTurbo.driftBoost=false;
+  if(!run.airborne && dashEligible) {
+    run.driftDash={remaining:24,age:0};
+    run.dashCueAt=run.elapsed;
+    run.quickTurbo.driftBoost=true;
+    run.uAssist=run.uEntry=null;
+    run.driftArmed=run.driftGrace=run.driftBlend=0;
+    run.drift=false;
+    run.impact=Math.max(run.impact,.28);
+  }
+  run.speed=Math.max(run.speed,(run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed)+(run.quickTurbo.driftBoost ? 35/3.6 : 0));
+  sound?.play("arrival");
+}
+
+function handleBoostSpace() {
+  if(!canActivateBoost()) return;
+  if(!(run.nitro?.charge>=1)) {
+    activateTurbo();
+    return;
+  }
+  const pending=run.pendingSpace;
+  if(pending && Date.now()-pending.at<=260) {
+    clearTimeout(pending.timer);
+    run.pendingSpace=null;
+    activateUltimate();
+    return;
+  }
+  const press={owner:run,at:Date.now(),dashEligible:run.elapsed-(run.lastWRelease ?? -Infinity)<=1};
+  run.pendingSpace=press;
+  press.timer=setTimeout(()=>{
+    if(run!==press.owner || run.pendingSpace!==press) return;
+    run.pendingSpace=null;
+    activateTurbo(press.dashEligible);
+  },260);
+}
+
+function handleDriveKeyUp(event) {
+  keys.delete(event.code);
+  if(event.code==="KeyW" && run?.wDriftPressed) {
+    run.wDriftPressed=false;
+    if(state==="race" && canUseBoostMechanics() && run.countdown<=0 && !run.transition) run.lastWRelease=run.elapsed;
+  }
+}
+
 function handleDriveKey(event) {
   if(event.code==="KeyO" && !event.metaKey && !event.ctrlKey && !event.altKey) {
     const tag=event.target?.tagName;
@@ -7204,32 +7287,7 @@ function handleDriveKey(event) {
   }
   if(state==="race" && (run.nitro || run.quickTurbo) && event.code==="Space") {
     event.preventDefault();
-    if(!canUseBoostMechanics()) return;
-    if(event.repeat || run.countdown>0 || run.transition || !el("overlay").hidden || boostRemaining()>0) return;
-    const nitro=run.nitro;
-    if(nitro?.charge>=1) {
-      nitro.charge=0;
-      nitro.remaining=nitroDuration;
-      run.holoFlight={start:run.elapsed};
-      run.airborne=true;
-      run.verticalSpeed=Math.max(0,run.verticalSpeed);
-      run.uAssist=run.uEntry=null;
-      run.speed=(run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed)+25/3.6;
-      if(run.competition?.nitroUses!==undefined) run.competition.nitroUses++;
-      sound?.play("arrival");
-    } else if(run.quickTurbo?.charges>0) {
-      run.quickTurbo.charges--;
-      run.quickTurbo.remaining=quickTurboDuration;
-      run.quickTurbo.driftBoost=false;
-      if(!run.airborne && run.elapsed-(run.lastDriftEnd ?? -Infinity)<=.9) {
-        run.driftDash={remaining:24,age:0};
-        run.quickTurbo.driftBoost=true;
-        run.uAssist=run.uEntry=null;
-        run.impact=Math.max(run.impact,.28);
-      }
-      run.speed=Math.max(run.speed,(run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed)+(run.quickTurbo.driftBoost ? 35/3.6 : 0));
-      sound?.play("arrival");
-    }
+    if(!event.repeat) handleBoostSpace();
     return;
   }
   if(event.code==="KeyF" && state==="race" && track.index===errorWorld &&
@@ -7293,7 +7351,10 @@ function handleDriveKey(event) {
   }
   if(state==="race" && event.code==="KeyW") {
     event.preventDefault();
-    if(!event.repeat && run.countdown<=0) run.driftArmed=driftWindow;
+    if(!event.repeat && run.countdown<=0 && !run.transition) {
+      run.wDriftPressed=true;
+      run.driftArmed=driftWindow;
+    }
   }
   if(state==="race" && ["KeyA","KeyD","KeyS"].includes(event.code)) {
     event.preventDefault();
@@ -7302,7 +7363,7 @@ function handleDriveKey(event) {
 }
 
 window.addEventListener("keydown",handleDriveKey);
-window.addEventListener("keyup",event=>keys.delete(event.code));
+window.addEventListener("keyup",handleDriveKeyUp);
 window.addEventListener("blur",()=>{if(state==="race") pause();});
 document.addEventListener("visibilitychange",()=>{if(document.hidden && state==="race") pause();});
 
@@ -7404,6 +7465,23 @@ el("mobile-exit").onclick=()=>{
 for(const button of mobileControls.querySelectorAll?.("[data-drive-key]") ?? []) {
   const code=button.dataset.driveKey;
   const held=["KeyA","KeyD","KeyS"].includes(code);
+  if(code==="Space" && button.id==="mobile-nitro") {
+    button.onclick=()=>activateUltimate();
+    continue;
+  }
+  if(code==="Space" && button.id==="mobile-turbo") {
+    button.onclick=()=>activateTurbo();
+    continue;
+  }
+  if(code==="KeyW") {
+    button.onpointerdown=event=>{
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      sendMobileKey(code);
+    };
+    button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>handleDriveKeyUp({code});
+    continue;
+  }
   if(!held) {
     button.onclick=()=>sendMobileKey(code,button.dataset.shift==="true");
     continue;
@@ -7425,11 +7503,11 @@ function updateMobileControls() {
   el("mobile-dodge").hidden=!visible || track.index!==errorWorld;
   el("mobile-auto").hidden=Boolean(run?.competition || run?.practice || run?.duel);
   const turboButton=el("mobile-turbo");
-  turboButton.hidden=!visible || !run.quickTurbo || run.nitro?.charge>=1 || run.nitro?.remaining>0;
-  turboButton.disabled=!(visible && run.quickTurbo?.charges>0 && !run.quickTurbo.remaining && run.countdown<=0);
+  turboButton.hidden=!visible || !run.quickTurbo;
+  turboButton.disabled=!(visible && run.quickTurbo?.charges>0 && boostRemaining()<=0 && run.countdown<=0);
   const nitroButton=el("mobile-nitro");
   nitroButton.hidden=!visible || !run.nitro;
-  nitroButton.disabled=!(visible && run.nitro?.charge>=1 && run.countdown<=0);
+  nitroButton.disabled=!(visible && run.nitro?.charge>=1 && boostRemaining()<=0 && run.countdown<=0);
 }
 
 function dreamEffects() {
