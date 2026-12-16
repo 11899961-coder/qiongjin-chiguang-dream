@@ -602,13 +602,14 @@ const garagePartStats={
 const engineStats={
   3:{speed:5,acceleration:5,names:["薄雾","轻羽","晨风"]},
   4:{speed:15,acceleration:15,names:["潮涌","冰脊","云驰","星港","银轨","逆风","赤曜","极夜","远雷","长空"]},
-  5:{speed:30,acceleration:25,names:["极光之心","穹光脉冲","星海回声","逐星跃迁"]}
+  5:{speed:30,acceleration:25,names:["极光之心","穹光脉冲","星海回声","逐星跃迁","回光星环"]}
 };
 const legendaryEngineTraits=[
   {chargeTime:10,trait:"大招 10 秒充满"},
   {driftCharge:.02,trait:"漂移时每秒额外充能 2%"},
   {speed:40,acceleration:0,trait:"极速专精"},
-  {speed:20,acceleration:20,nitroTopSpeed:500/3.6*vehicleSpeedFactor,trait:"大招极速 427.5 km/h · 喷射时拓宽视野"}
+  {speed:20,acceleration:20,nitroTopSpeed:500/3.6*vehicleSpeedFactor,trait:"大招极速 427.5 km/h · 喷射时拓宽视野"},
+  {ejectionCharge:.1,trait:"弹射过弯时回复 10% 大招能量"}
 ];
 const engines=Object.entries(engineStats).flatMap(([rating,{names,speed,acceleration}])=>
   names.map((name,index)=>({id:rating+"-"+index,name,rating:Number(rating),speed,acceleration,
@@ -622,7 +623,7 @@ let engineReveal=null;
 const garageUpgradeCost=100;
 const garageMaxLevel=5;
 const garageRaceReward=200, mainlineStageReward=300, mainlineClearReward=3000;
-const nitroPrice=1000, nitroDuration=6, nitroSpeed=450/3.6*vehicleSpeedFactor;
+const nitroPrice=1000, nitroDuration=5, nitroSpeed=450/3.6*vehicleSpeedFactor;
 const nitroChargeTimes=[22,20,19,18,17];
 const garageSaveKey="apex-vehicle-garage";
 let garageIntermission=null;
@@ -1846,7 +1847,7 @@ function updateDrivingPractice() {
       run.nitro.charge=1;
     }
     warning=lesson.flew ?
-      "星澜 · 全息翅膀展开了！大招在地面或空中释放都会飞行，自动驾驶，速度额外增加 25 km/h。主线剧情无法使用。" :
+      "星澜 · 全息翅膀展开了！大招在地面或空中释放都会飞行，自动驾驶持续 5 秒，速度额外增加 25 km/h。漂移后释放会旋转三圈起飞。主线剧情无法使用。" :
       "星澜 · 大招已充满！现在"+(mobile ? "点「大招」" : "双击空格")+"就会展开全息翅膀起飞，自动驾驶；地面和空中都可以。主线剧情无法使用。";
   } else if(run.s>=lesson.dashBend.start-180) {
     if(!lesson.dashReady) {
@@ -1863,8 +1864,8 @@ function updateDrivingPractice() {
       lesson.turboReady=true;
     }
     warning=lesson.turboUsed ?
-      "星澜 · 漂亮！其他模式每驾驶 8 秒获得一个涡轮，可以攒着用。涡轮和大招都无法在主线剧情使用。" :
-      "星澜 · 接着试试涡轮！"+(mobile ? "点「涡轮」" : "单击空格")+"瞬间提速并喷射 1 秒，自己控制方向。每驾驶 8 秒获得一个，不需要大招核心，主线剧情无法使用。";
+      "星澜 · 漂亮！其他模式每驾驶 5 秒获得一个涡轮，可以攒着用。涡轮和大招都无法在主线剧情使用。" :
+      "星澜 · 接着试试涡轮！"+(mobile ? "点「涡轮」" : "单击空格")+"瞬间提速并喷射 1 秒，自己控制方向。每驾驶 5 秒获得一个，不需要大招核心，主线剧情无法使用。";
   } else if(run.s>=lesson.hairpin.end+25) {
     if(!lesson.boostReady) {
       run.nitro.charge=1;
@@ -2454,7 +2455,8 @@ function drawErrorObstacle(distance) {
   }
 }
 
-const quickTurboInterval=8, quickTurboDuration=1;
+const quickTurboInterval=5, quickTurboDuration=1;
+const driftDashDistance=5, driftDashDuration=.20;
 
 function canUseBoostMechanics() {
   return Boolean(run && (run.competition || run.freeRace || run.practice || run.duel));
@@ -2553,7 +2555,7 @@ function stepDriving(dt) {
   const flightBoost=run.holoFlight && run.nitro?.remaining>0 && canUseBoostMechanics();
   const driftTurbo=run.quickTurbo?.remaining>0 && run.quickTurbo.driftBoost;
   const boostLimit=(run.duel ? nitroSpeed : installedEngine?.nitroTopSpeed ?? nitroSpeed)+
-    (flightBoost ? 25/3.6 : 0)+(driftTurbo ? 35/3.6 : 0);
+    (flightBoost ? 25/3.6 : 0)+(driftTurbo ? 12/3.6 : 0);
   const effectiveLimit=boosting ? (run.quickTurbo?.remaining>0 ? Math.max(run.speed,boostLimit) : boostLimit) : speedLimit;
   const topSpeed = mix(topSpeedLimit,topSpeedLimit*(79/108),run.driftBlend)*run.speedScale*speedTune;
   const grade = point(run.s+1).y-point(run.s).y;
@@ -2612,7 +2614,7 @@ function stepDriving(dt) {
   const car = point(run.s,run.lateral);
   let dashAdvance=0;
   if(run.driftDash?.remaining>0 && canUseBoostMechanics()) {
-    dashAdvance=Math.min(run.driftDash.remaining,24*dt/.08);
+    dashAdvance=Math.min(run.driftDash.remaining,driftDashDistance*dt/driftDashDuration);
     run.driftDash.remaining-=dashAdvance;
   }
   const travel = run.speed*dt+dashAdvance;
@@ -6413,6 +6415,10 @@ function draw(s,homePreview=null) {
   if(!freeRace && track.index!==4 && track.index!==errorWorld && s<260) arrivalDetails();
 
   car.h = demo ? car.h-.12 : run.heading;
+  if(!demo && run.holoFlight?.spin && canUseBoostMechanics()) {
+    const spin=clamp((run.elapsed-run.holoFlight.start)/1.35,0,1);
+    car.h+=Math.PI*6*smoothMemory(spin);
+  }
   const carPoint = (right,forward,up) => ({
     x:car.x+Math.cos(car.h)*right+Math.sin(car.h)*forward,
     y:car.y+up+forward*(car.slope||0),
@@ -6446,6 +6452,14 @@ function draw(s,homePreview=null) {
       ctx.fillRect(0,0,width,height);
     }
     depthRenderer.draw(ctx,canvas.width,canvas.height,width,height,focal,atmosphericTheme,lightDirection,pulse,shakeTime);
+  }
+  if(!demo && !el("drift-launch-caption").hidden) {
+    const anchor=view(carPoint(2.5,-2.8,1.0));
+    if(anchor.z>1) {
+      const caption=el("drift-launch-caption");
+      caption.style.left=clamp(width*.5+focal*anchor.x/anchor.z,12,width-Math.min(170,width*.32))+"px";
+      caption.style.top=clamp(height*.55-focal*anchor.y/anchor.z,48,height-60)+"px";
+    }
   }
   for(const {marker,rank,color} of rivalMarkers) {
     const x=width*.5+focal*marker.x/marker.z;
@@ -6995,7 +7009,7 @@ function updateHud() {
   dashCaption.hidden=!dashVisible;
   if(dashVisible) {
     dashCaption.style.opacity=String(.76*smoothMemory(dashAge/.08)*smoothMemory((1.1-dashAge)/.4));
-    dashCaption.style.transform="translate(-50%,-50%) scale("+(1+.10*smoothMemory(dashAge/.24))+")";
+    dashCaption.style.transform="translate(0,-50%) skewX(-8deg) scale("+(1+.10*smoothMemory(dashAge/.24))+")";
   }
   el("memory-skip").hidden=!(state==="race" && track.index===7 && run.memory);
   const errorHud=track.index===errorWorld;
@@ -7200,11 +7214,11 @@ function canActivateBoost() {
     !run.transition && el("overlay").hidden && boostRemaining()<=0;
 }
 
-function activateUltimate() {
+function activateUltimate(afterDrift=run.elapsed-(run.lastWRelease ?? -Infinity)<=1 || run.drift) {
   if(!canActivateBoost() || !(run.nitro?.charge>=1)) return;
   run.nitro.charge=0;
   run.nitro.remaining=nitroDuration;
-  run.holoFlight={start:run.elapsed};
+  run.holoFlight={start:run.elapsed,spin:Boolean(afterDrift)};
   run.airborne=true;
   run.verticalSpeed=Math.max(0,run.verticalSpeed);
   run.uAssist=run.uEntry=null;
@@ -7219,15 +7233,17 @@ function activateTurbo(dashEligible=run.elapsed-(run.lastWRelease ?? -Infinity)<
   run.quickTurbo.remaining=quickTurboDuration;
   run.quickTurbo.driftBoost=false;
   if(!run.airborne && dashEligible) {
-    run.driftDash={remaining:24,age:0};
+    run.driftDash={remaining:driftDashDistance,age:0};
     run.dashCueAt=run.elapsed;
     run.quickTurbo.driftBoost=true;
+    const engine=enginesById.get(garage.installedEngine);
+    if(engine?.ejectionCharge && run.nitro) run.nitro.charge=clamp(run.nitro.charge+engine.ejectionCharge,0,1);
     run.uAssist=run.uEntry=null;
     run.driftArmed=run.driftGrace=run.driftBlend=0;
     run.drift=false;
     run.impact=Math.max(run.impact,.28);
   }
-  run.speed=Math.max(run.speed,(run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed)+(run.quickTurbo.driftBoost ? 35/3.6 : 0));
+  run.speed=Math.max(run.speed,(run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed)+(run.quickTurbo.driftBoost ? 12/3.6 : 0));
   sound?.play("arrival");
 }
 
@@ -7241,7 +7257,7 @@ function handleBoostSpace() {
   if(pending && Date.now()-pending.at<=260) {
     clearTimeout(pending.timer);
     run.pendingSpace=null;
-    activateUltimate();
+    activateUltimate(pending.dashEligible || run.drift);
     return;
   }
   const press={owner:run,at:Date.now(),dashEligible:run.elapsed-(run.lastWRelease ?? -Infinity)<=1};
