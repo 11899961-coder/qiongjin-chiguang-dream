@@ -1276,7 +1276,7 @@ homeBackgroundSelect.onchange=()=>{
   try {localStorage.setItem("apex-home-background",String(index));} catch {}
 };
 let raceDrawToken=0;
-const eliminationInterval=35;
+const eliminationInterval=25;
 const singleRaceCourses=new Map();
 
 function singleRaceCourse(index,battle=false,headToHead=false) {
