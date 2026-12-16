@@ -1810,13 +1810,13 @@ function showFirstVisit(topic) {
 let practiceCourse;
 function startDrivingPractice() {
   if(!practiceCourse) {
-    const route=[460,6,380,-6,420,-2,410,3,1600];
+    const route=[460,6,380,-6,420,-2,410,3,900,2,1100,6,1800];
     practiceCourse=makeTrack({...themes[0],name:"极光训练场",route,relief:.2,
-      sky:"#234976",horizon:"#9dbbd6",ground:"#394960"},0,3663,true);
+      sky:"#234976",horizon:"#9dbbd6",ground:"#394960"},0,6500,true);
   }
   start(0,null,null,true,practiceCourse);
-  const [turn,secondTurn,drift,hairpin]=track.bends;
-  run.practice={turn,secondTurn,drift,hairpin,finish:track.length,drifted:false,boosted:false,boostReady:false,turboUsed:false,turboReady:false};
+  const [turn,secondTurn,drift,hairpin,dashBend]=track.bends;
+  run.practice={turn,secondTurn,drift,hairpin,dashBend,flightRamp:track.features.findLast(feature=>feature.kind==="jump"),finish:track.length,drifted:false,boosted:false,boostReady:false,turboUsed:false,turboReady:false};
   run.assistDriving=false;
   run.speedScale=1;
   run.nitro={charge:0,remaining:0};
@@ -1831,13 +1831,33 @@ function updateDrivingPractice() {
   }
   if(run.nitro.remaining>0) lesson.boosted=true;
   if(run.quickTurbo?.remaining>0) lesson.turboUsed=true;
+  if(run.holoFlight) lesson.flew=true;
+  if(run.driftDash) lesson.dashed=true;
   if(run.s>=lesson.finish) {
     state="freeRaceResult";
     run.speed=0;
-    overlay("练习完成",lesson.drifted && lesson.boosted && lesson.turboUsed ? "星澜 · 漂移、氮气和涡轮都完成了，准备上场吧。" :
+    overlay("练习完成",lesson.drifted && lesson.boosted && lesson.turboUsed && lesson.flew && lesson.dashed ? "星澜 · 过弯、漂移、涡轮前冲和全息飞行都完成了，准备上场吧。" :
       "星澜 · 已跑到终点。还想练习漂移、氮气或涡轮，随时可以再跑一圈。",[
       ["再练一次",startDrivingPractice],["返回主界面",showMenu]
     ]);
+  } else if(lesson.flightRamp && run.s>=lesson.flightRamp.start-230) {
+    if(!lesson.flightReady) {
+      lesson.flightReady=true;
+      run.nitro.charge=1;
+    }
+    warning=lesson.flew ?
+      "星澜 · 全息翅膀展开了！飞行时自动驾驶，比普通氮气快 25 km/h；喷射结束会平稳下降。这些机制主线剧情都不能用。" :
+      run.airborne ? "星澜 · 现在腾空了！"+(mobile ? "点「氮气」" : "按空格")+"展开全息翅膀，自动飞行！" :
+      "星澜 · 前方是飞跃坡。先保留充满的氮气，等赛车腾空再"+(mobile ? "点「氮气」。" : "按空格。")+"展开翅膀后会自动飞行，主线剧情无法使用。";
+  } else if(run.s>=lesson.dashBend.start-180) {
+    if(!lesson.dashReady) {
+      lesson.dashReady=true;
+      run.nitro.charge=0;
+      run.quickTurbo.charges=Math.max(run.quickTurbo.charges,1);
+    }
+    warning=lesson.dashed ? "星澜 · 漂移接涡轮前冲成功！出弯回正，前面练习腾空氮气飞行。" :
+      run.s>=lesson.dashBend.end ? "星澜 · 出弯了！漂移结束后 0.9 秒内"+(mobile ? "点「涡轮」" : "按空格")+"，会向前短距闪冲。主线剧情无法使用。" :
+      "星澜 · 前方右直角弯，先"+(mobile ? "点「漂移」并右转" : "按 W 再按 D")+"。出弯结束漂移后，立刻用涡轮，感受一次有力的前冲！";
   } else if(run.s>=lesson.hairpin.end+650 && lesson.boosted) {
     if(!lesson.turboReady) {
       run.quickTurbo.charges=Math.max(1,run.quickTurbo.charges);
@@ -2433,6 +2453,10 @@ function drawErrorObstacle(distance) {
 
 const quickTurboInterval=8, quickTurboDuration=1;
 
+function canUseBoostMechanics() {
+  return Boolean(run && (run.competition || run.freeRace || run.practice || run.duel));
+}
+
 function boostRemaining() {
   return Math.max(run?.nitro?.remaining ?? 0,run?.quickTurbo?.remaining ?? 0);
 }
@@ -2475,7 +2499,13 @@ function stepDriving(dt) {
     warning = "准备出发";
     return;
   }
-  const autoDriving=run.autopilot || boostRemaining()>0;
+  const wasDrifting=run.drift;
+  if(run.driftDash) {
+    run.driftDash.age+=dt;
+    if(run.driftDash.age>.42) run.driftDash=null;
+  }
+  const autoDriving=run.autopilot || boostRemaining()>0 || Boolean(run.holoFlight && run.airborne) ||
+    Boolean(run.driftDash?.remaining>0);
   if(boostRemaining()>0) {
     run.uAssist=run.uEntry=null;
     run.driftArmed=run.driftGrace=0;
@@ -2518,7 +2548,8 @@ function stepDriving(dt) {
   const wallLoss=1-garage.levels.suspension*garagePartStats.suspension.percent/100;
   const boosting=boostRemaining()>0;
   const speedLimit=run.practice ? 52*vehicleSpeedFactor : (track.index===errorWorld ? errorSpeedLimit : topSpeedLimit)*run.speedScale*speedTune;
-  const boostLimit=run.duel ? nitroSpeed : installedEngine?.nitroTopSpeed ?? nitroSpeed;
+  const flightBoost=run.holoFlight && run.nitro?.remaining>0 && canUseBoostMechanics();
+  const boostLimit=(run.duel ? nitroSpeed : installedEngine?.nitroTopSpeed ?? nitroSpeed)+(flightBoost ? 25/3.6 : 0);
   const effectiveLimit=boosting ? (run.quickTurbo?.remaining>0 ? Math.max(run.speed,boostLimit) : boostLimit) : speedLimit;
   const topSpeed = mix(topSpeedLimit,topSpeedLimit*(79/108),run.driftBlend)*run.speedScale*speedTune;
   const grade = point(run.s+1).y-point(run.s).y;
@@ -2607,6 +2638,11 @@ function stepDriving(dt) {
 
   }
   if(track.index===1 || track.index===5) nextS=Math.min(nextS,run.s+effectiveLimit*dt,drivingLimit);
+  if(run.driftDash?.remaining>0 && canUseBoostMechanics()) {
+    const dash=Math.min(run.driftDash.remaining,18*dt/.10,Math.max(0,drivingLimit-nextS));
+    nextS+=dash;
+    run.driftDash.remaining-=dash;
+  }
   const fork=track.fork;
   if(fork && !run.forkSide && nextS>=fork.start && nextS<fork.end) {
     run.forkSide=Math.sign(Math.abs(run.lateral)>1 ? run.lateral : steer) || 1;
@@ -2680,7 +2716,13 @@ function stepDriving(dt) {
     run.height=point(ramp.lip).y+.06;
     run.verticalSpeed=Math.min(8,uphill*forwardSpeed);
   }
-  if(run.airborne) {
+  if(flightBoost) {
+    run.airborne=true;
+    const targetHeight=point(nextS).y+5.4;
+    const previousHeight=run.height;
+    run.height=mix(run.height,targetHeight,1-Math.exp(-2.8*dt));
+    run.verticalSpeed=(run.height-previousHeight)/Math.max(dt,.001);
+  } else if(run.airborne) {
     const gravity=track.index===4 ? 13.25 : 16;
     run.height+=run.verticalSpeed*dt-gravity*.5*dt*dt;
     run.verticalSpeed-=gravity*dt;
@@ -2692,6 +2734,7 @@ function stepDriving(dt) {
   const support = roadContact(nextS,run.heading,run.pitch);
   if(run.airborne && run.height<=support.floor && (run.verticalSpeed<=0 || !ramp)) {
     run.airborne=false;
+    run.holoFlight=null;
     run.impact=Math.max(run.impact,clamp(-run.verticalSpeed/30,.12,.65));
     run.verticalSpeed=0;
     sound?.play("land",run.impact);
@@ -2715,6 +2758,7 @@ function stepDriving(dt) {
   }
   run.cameraHeading += angleDelta(run.cameraHeading,run.heading-(assisted ? angleDelta(run.velocityHeading,run.heading) : slip)*.72)*(1-Math.exp(-7*dt));
 
+  if(wasDrifting && !run.drift && canUseBoostMechanics()) run.lastDriftEnd=run.elapsed;
   warning = "";
   const jump = track.features.find(feature=>feature.kind==="jump" && feature.lip<(run.core?.start ?? Infinity) && feature.lip>=run.s && feature.lip-run.s<100);
   if(track.ascentStart!==null && run.s>=track.ascentStart) {
@@ -5186,6 +5230,32 @@ function drawFortressBlastGlow(center,explosion) {
   }
 }
 
+function drawHolographicWings(carPoint) {
+  if(!run.holoFlight || !run.airborne || !canUseBoostMechanics()) return;
+  const age=run.elapsed-run.holoFlight.start;
+  const spread=smoothMemory(age/.32);
+  const opacity=run.nitro?.remaining>0 ? .28 : .13;
+  for(const side of [-1,1]) {
+    const shape=[[.8,.3,.95],[2.5,.1,1.22],[5.8,-1.7,1.9],[3.7,-2.3,1.12],[1.1,-1.65,.9]];
+    const wing=shape.map(([x,z,y])=>carPoint(side*(.8+(x-.8)*spread),z,y));
+    const color=side<0 ? "#62dfff" : "#d49cff";
+    polygon(wing,color,opacity,"light");
+    for(let i=0;i<shape.length;i++) {
+      const [ax,az,ay]=shape[i], [bx,bz,by]=shape[(i+1)%shape.length];
+      polygon([carPoint(side*(.8+(ax-.8)*spread),az,ay),
+        carPoint(side*(.8+(bx-.8)*spread),bz,by),
+        carPoint(side*(.8+(bx-.8)*spread),bz,by+.055),
+        carPoint(side*(.8+(ax-.8)*spread),az,ay+.055)],color,.9,"light");
+    }
+    for(let rib=1;rib<=3;rib++) {
+      const x=1.4+rib*.9;
+      polygon([carPoint(side*.95,-.5,1),carPoint(side*(.8+(x-.8)*spread),-.35-rib*.38,1.18+rib*.14),
+        carPoint(side*(.8+(x-.8)*spread),-.43-rib*.38,1.22+rib*.14),
+        carPoint(side*.95,-.57,1.04)],"#c6f5ff",.65,"light");
+    }
+  }
+}
+
 function drawPlayerCar(car,carPoint,boosting=false) {
   if(depthRenderer?.vehicle) {
     depthRenderer.vehicle(view(car),view(carPoint(1,0,0)),view(carPoint(0,0,1)),view(carPoint(0,-1,0)),boosting);
@@ -6158,6 +6228,8 @@ function draw(s,homePreview=null) {
   const spray=demo ? 0 : boostRemaining();
   const sprayDuration=run?.nitro?.remaining>0 ? nitroDuration : quickTurboDuration;
   const nitroView=smoothMemory((sprayDuration-spray)/.24)*smoothMemory(spray/.4);
+  const dashKick=!demo && run.driftDash ? Math.sin(Math.PI*clamp(run.driftDash.age/.42,0,1)) : 0;
+  focal*=1-.09*dashKick;
   const impact=demo ? 0 : run.impact;
   const chase=(chapterShot?.distance ?? 0)+12+(track.index===7 ? 3.2 : speedVisual*1.5)+sweep*26+pullback*17+diveSweep*15+cityPullback*31+nitroView*4;
   const behind = point(Math.max(0,s-chase*Math.cos(angleDelta(point(s).h,h))));
@@ -6347,6 +6419,7 @@ function draw(s,homePreview=null) {
     const shadow=offset=>({...carPoint(...offset,0),y:groundY+.013});
     polygon([shadow([-1.4,-2.7]),shadow([1.4,-2.7]),shadow([1.3,2.3]),shadow([-1.3,2.3])],"#081019",.48);
     drawPlayerCar(car,carPoint,!demo && boostRemaining()>0);
+    if(!demo) drawHolographicWings(carPoint);
   }
   if(!demo && run.curbSide) {
     for(let i=0;i<6;i++) {
@@ -6427,6 +6500,20 @@ function draw(s,homePreview=null) {
       ctx.lineTo(width/2+dx*(spread+length),height*.52+dy*(spread+length));
     }
     ctx.stroke();
+  }
+  if(dashKick>0) {
+    ctx.save();
+    ctx.strokeStyle="rgba(183,239,255,"+(dashKick*.8)+")";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    for(let i=0;i<18;i++) {
+      const angle=i*Math.PI/9;
+      const x=Math.cos(angle)*width*.48,y=Math.sin(angle)*height*.47;
+      ctx.moveTo(width*.5+x*.83,height*.52+y*.83);
+      ctx.lineTo(width*.5+x*1.23,height*.52+y*1.23);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
   if(fortress) drawFortressStars(carPoint,streakIntensity);
   if(blast) drawInterceptorBlast(blast,blastAge);
@@ -7116,16 +7203,27 @@ function handleDriveKey(event) {
   }
   if(state==="race" && (run.nitro || run.quickTurbo) && event.code==="Space") {
     event.preventDefault();
+    if(!canUseBoostMechanics()) return;
     if(event.repeat || run.countdown>0 || run.transition || !el("overlay").hidden || boostRemaining()>0) return;
     const nitro=run.nitro;
     if(nitro?.charge>=1) {
       nitro.charge=0;
       nitro.remaining=nitroDuration;
+      if(run.airborne) {
+        run.holoFlight={start:run.elapsed};
+        run.uAssist=run.uEntry=null;
+        run.speed=(run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed)+25/3.6;
+      }
       if(run.competition?.nitroUses!==undefined) run.competition.nitroUses++;
       sound?.play("arrival");
     } else if(run.quickTurbo?.charges>0) {
       run.quickTurbo.charges--;
       run.quickTurbo.remaining=quickTurboDuration;
+      if(!run.airborne && run.elapsed-(run.lastDriftEnd ?? -Infinity)<=.9) {
+        run.driftDash={remaining:18,age:0};
+        run.uAssist=run.uEntry=null;
+        run.impact=Math.max(run.impact,.18);
+      }
       run.speed=Math.max(run.speed,run.duel ? nitroSpeed : enginesById.get(garage.installedEngine)?.nitroTopSpeed ?? nitroSpeed);
       sound?.play("arrival");
     }
