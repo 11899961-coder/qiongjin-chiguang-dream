@@ -1720,3 +1720,104 @@ body.in-garage > header {display:none}
 .home-background-setting {display:grid;gap:10px}
 #home-background-map {width:100%;min-width:0;padding:10px 12px;border:1px solid #a9c5ee60;border-radius:7px;background:#17273e;color:#edf4ff;font:inherit;cursor:pointer}
 #home-background-map:focus-visible {outline:2px solid #b5d9ff;outline-offset:2px}
+
+/* Layered skyline and aurora remain composited while the underlying race renderer rests. */
+.versus-lobby {background:#253e66;min-height:100vh}
+.versus-lobby::before {
+  inset:-9% -10%;background-position:center 55%;
+  filter:brightness(1.32) saturate(1.12);
+  animation:lobby-epic-pan 22s ease-in-out infinite alternate;
+}
+.versus-lobby::after {
+  background:linear-gradient(180deg,#749acb26,transparent 28%,#17284624 56%,#0d193a9e 100%);
+}
+.versus-atmosphere {position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.lobby-aurora {
+  position:absolute;inset:-18% -28% 30%;
+  background:
+    radial-gradient(ellipse at 35% 55%,#95e9ff64,transparent 48%),
+    conic-gradient(from 248deg at 80% 68%,transparent 0deg,#9ecfff44 16deg,#c2a5ff60 27deg,#f6bbdf44 36deg,transparent 48deg);
+  mask-image:radial-gradient(ellipse at center,black 15%,transparent 71%);
+  animation:lobby-aurora-flow 12s ease-in-out infinite alternate;
+}
+.lobby-city-depth {
+  position:absolute;inset:15% -24% -14%;
+  background:url("vista-0-0.webp") center 72% / 155% 145% no-repeat;
+  filter:brightness(1.6) saturate(.8);
+  opacity:.45;
+  animation:lobby-depth-pan 30s ease-in-out infinite alternate;
+}
+.lobby-starlight {
+  position:absolute;inset:-12%;
+  background:
+    radial-gradient(circle at 18% 28%,#f8efffcc 0 1px,transparent 3px),
+    radial-gradient(circle at 61% 14%,#c6efffc9 0 1.5px,transparent 4px),
+    radial-gradient(circle at 76% 36%,#e7bbffb0 0 1px,transparent 3px),
+    radial-gradient(circle at 42% 46%,#d1f4ffc0 0 1px,transparent 3px),
+    radial-gradient(ellipse at 68% 42%,#d7d6ff26,transparent 35%);
+  background-size:47% 71%,61% 83%,79% 59%,83% 93%,100% 100%;
+  animation:lobby-starlight-drift 18s linear infinite alternate;
+}
+.versus-lobby .versus-haze {
+  background:radial-gradient(ellipse at 20% 45%,#b6e4ff65,transparent 45%),
+    radial-gradient(ellipse at 82% 30%,#fac5e352,transparent 38%);
+  animation:lobby-haze-drift 10s ease-in-out infinite alternate;
+}
+.versus-lobby .versus-header {margin-bottom:clamp(24px,5vh,64px)}
+.versus-lobby #versus-title {
+  font-family:"Songti SC","Noto Serif CJK SC",serif;
+  font-size:clamp(2.5rem,6.7vw,6.5rem);letter-spacing:.16em;
+  text-shadow:0 2px 12px #10203fb0,0 0 45px #c9e8ff80;
+}
+.versus-lobby .rank-summary {
+  background:linear-gradient(110deg,#375c86e6,#5a4c80df);
+  border-color:#d4e5ffb0;
+  box-shadow:inset 0 1px #f8eaff44,0 12px 38px #10204466;
+}
+.versus-lobby #race-mode {
+  background:linear-gradient(125deg,#668fc2,#956aa4);border-color:#efdcffb0;
+  box-shadow:inset 0 1px #f1f9ff60,0 0 28px #b7beff25;
+}
+.versus-lobby .versus-options .card {
+  min-height:clamp(68px,12vh,128px);
+  background:linear-gradient(140deg,#5a7da4d9,#2d3b61ed 72%);
+  border-color:#c2ddff75;box-shadow:inset 0 1px #edf5ff33;
+  transition:transform .18s,border-color .18s,box-shadow .18s;
+}
+.versus-lobby .versus-options .card:enabled:hover {transform:translateY(-5px);border-color:#f5d5ff;box-shadow:0 6px 25px #b7caff40}
+.versus-lobby #casual-title {color:#edf0ff;letter-spacing:.16em}
+@keyframes lobby-epic-pan {
+  from {transform:translate3d(-3%,1%,0) scale(1.03)}
+  to {transform:translate3d(3%,-2%,0) scale(1.13)}
+}
+@keyframes lobby-depth-pan {
+  from {transform:translate3d(4%,0,0)}
+  to {transform:translate3d(-4%,2%,0)}
+}
+@keyframes lobby-aurora-flow {
+  from {transform:translate3d(-6%,5%,0) rotate(-7deg);opacity:.55}
+  to {transform:translate3d(6%,-4%,0) rotate(5deg);opacity:1}
+}
+@keyframes lobby-starlight-drift {
+  from {transform:translate3d(-2%,3%,0);opacity:.45}
+  to {transform:translate3d(2%,-3%,0);opacity:.9}
+}
+@media(max-width:600px) {
+  .versus-lobby .versus-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .versus-lobby #race-mode small {white-space:normal}
+}
+@media(max-height:520px) {
+  .versus-lobby .versus-header {margin-bottom:18px}
+  .versus-lobby .versus-options .card {min-height:64px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .versus-lobby::before,.versus-lobby .versus-haze,
+  .versus-atmosphere > div {animation:none}
+}
+
+@media(min-width:601px) {
+  .versus-lobby .versus-options {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .versus-lobby .versus-options .card {grid-column:span 2}
+  .versus-lobby #head-to-head-mode,.versus-lobby #duel-open {grid-column:span 3}
+}
+.versus-lobby .versus-options .card:has(small) {flex-wrap:wrap;column-gap:10px}

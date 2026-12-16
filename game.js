@@ -7514,6 +7514,11 @@ function updateResolution(frameTime) {
 }
 
 function frame(now) {
+  if(state==="menu" && !el("versus-menu").hidden) {
+    last=now;
+    requestAnimationFrame(frame);
+    return;
+  }
   updateMobileControls();
   if(document.hidden) {
     last=0;
