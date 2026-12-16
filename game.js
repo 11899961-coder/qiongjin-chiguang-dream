@@ -4894,7 +4894,10 @@ function renderCourse(start,end) {
     }
     if(track.index===4) baseSection(a,b);
     else if(track.index===5 || ascent) fortressDeck(a,b);
-    else strip(a,b,-shoulderEdge,shoulderEdge,pier ? "#657785" : track.ground,.004,"terrain");
+    else for(const side of [-1,1]) {
+      const inner=side*roadHalfWidth, outer=side*shoulderEdge;
+      strip(a,b,Math.min(inner,outer),Math.max(inner,outer),pier ? "#657785" : track.ground,.004,"terrain");
+    }
     if(pier) for(const side of [-1,1]) {
       const edge=side*(roadHalfWidth+3.3);
       polygon([point(a,edge,1.1),point(b,edge,1.1),point(b,edge,1.37),point(a,edge,1.37)],"#b7d6db");
