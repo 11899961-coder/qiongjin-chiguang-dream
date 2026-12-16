@@ -672,6 +672,35 @@ function saveGarage() {
   try { localStorage.setItem(garageSaveKey,JSON.stringify(garage)); } catch {}
 }
 
+function renderEngineShowcase() {
+  const showcase=el("engine-showcase");
+  const legends=engines.filter(engine=>engine.rating===5);
+  showcase.replaceChildren(...legends.map((engine,index)=>{
+    const slide=document.createElement("article");
+    slide.className="engine-showcase-slide";
+    slide.style.setProperty("--showcase-delay",index*6+"s");
+    const image=engineArtwork(engine);
+    image.className="engine-showcase-art";
+    image.alt=engine.name+"五星引擎外观";
+    const copy=document.createElement("div");
+    copy.className="engine-showcase-copy";
+    const stars=document.createElement("span");
+    stars.className="engine-showcase-stars";
+    stars.textContent="★★★★★";
+    const title=document.createElement("h3");
+    title.textContent=engine.name;
+    const stats=document.createElement("p");
+    stats.textContent="极速 +"+engine.speed+"% · 加速度 +"+engine.acceleration+"%";
+    const trait=document.createElement("p");
+    trait.className="engine-showcase-trait";
+    trait.textContent=engine.trait;
+    copy.replaceChildren(stars,title,stats,trait);
+    slide.replaceChildren(image,copy);
+    return slide;
+  }));
+  showcase.hidden=false;
+}
+
 function updateEngineDraw() {
   el("engine-balance").textContent=garage.coins.toLocaleString("zh-CN")+" 金币";
   el("engine-pity").textContent="四星保底 "+garage.pity4+" / 10 · 五星保底 "+garage.pity5+" / 30";
@@ -682,6 +711,7 @@ function updateEngineDraw() {
 function drawEngines(count) {
   const cost=count*engineDrawCost;
   if(!mainlineFinished || !engineDrawOpen || engineReveal || garage.coins<cost) return;
+  el("engine-showcase").hidden=true;
   let refund=0;
   const cards=[];
   let highest=3;
@@ -746,6 +776,7 @@ el("engine-skip").onclick=()=>revealEngines(true);
 el("engine-open").onclick=()=>{
   if(!mainlineFinished || state!=="menu" || mainlineLoading || mapSelectionOpen || !el("race-draw").hidden) return;
   engineDrawOpen=true;
+  renderEngineShowcase();
   el("menu").hidden=true;
   el("engine-draw").hidden=false;
   el("engine-results").replaceChildren();
@@ -7514,7 +7545,7 @@ function updateResolution(frameTime) {
 }
 
 function frame(now) {
-  if(state==="menu" && !el("versus-menu").hidden) {
+  if(state==="menu" && (engineDrawOpen || !el("versus-menu").hidden)) {
     last=now;
     requestAnimationFrame(frame);
     return;
