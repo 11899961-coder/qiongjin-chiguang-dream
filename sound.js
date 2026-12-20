@@ -2,28 +2,80 @@
 
 const raceSound = (() => {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  let context, master, effects, ambience, noise, engine, road, tires, maps, waves, windmill, deepCurrent, sand, breeze;
-  let score, activeCue="home", musicVolume=1, scoreTime=0, scorePace=1;
-  const musicStart=document.getElementById("home-music-start");
-  let muted=false, lastTick=-1, lastMap=-1, nextAccent=0, lastUpdate=-1;
-  try { muted=localStorage.getItem("apex-dream-muted")==="true"; } catch {}
-  let musicBus;
+  let context, master, effects, piano, ambience, noise, engine, road, tires, maps, waves, windmill, deepCurrent, sand, breeze;
+  const mainlineSelect=new window.Audio("mainline-select.mp3");
+  mainlineSelect.volume=.7;
+  const mainlineMusic=new window.Audio("mainline-menu.wav");
+  mainlineMusic.loop=true;
+  mainlineMusic.volume=.36;
+  mainlineMusic.preload="none";
+  const homeMusic=new window.Audio("home-menu.wav?v=600c0437cf");
+  homeMusic.loop=true;
+  homeMusic.volume=.36;
+  homeMusic.preload="none";
+  let menuMusic=null;
+  let waitingForMainlineMusic=false;
+  mainlineSelect.addEventListener("ended",finishMainlineSelect);
+  const courseMusic=[
+    {index:4,media:new window.Audio("space-music.mp3"),volume:.50,loop:true,playing:false},
+    {index:2,media:new window.Audio("deep-sea-music.mp3"),volume:.50,loop:true,playing:false},
+    {index:5,media:new window.Audio("fortress-music.mp3"),volume:.48,loop:true,playing:false},
+    {index:0,media:new window.Audio("city-music.mp3"),volume:.50,loop:true,playing:false},
+    {index:1,media:new window.Audio("windmill-music.mp3"),volume:.50,loop:true,playing:false},
+    {index:3,media:new window.Audio("glacier-music.mp3"),volume:.58,loop:true,playing:false},
+    {index:8,media:new window.Audio("lost-time.mp3"),volume:.56,loop:false,playing:false},
+    {index:6,media:new window.Audio("launch-music.mp3"),volume:.50,loop:false,playing:false}
+  ];
+  for(const {media,loop} of courseMusic) {
+    media.preload="auto";
+    media.loop=loop;
+    media.volume=0;
+  }
   let musicLevel=1;
   function setMusicVolume(fraction) {
     if(!Number.isFinite(fraction))return;
     // 80% preserves the authored mix and leaves room to turn it up.
     musicLevel=Math.max(0,Math.min(1,fraction))/.8;
-    if(musicBus) set(musicBus.gain,musicLevel,.025);
+    homeMusic.volume=mainlineMusic.volume=.36*musicLevel;
+    for(const track of courseMusic) track.media.volume=(track.envelope||0)*musicLevel;
+    const ending=document.getElementById("ending-music");
+    if(ending) ending.volume=Math.min(1,musicLevel);
   }
-  function syncMusic() {
-    const enabled=!muted && !document.hidden;
-    if(musicStart) musicStart.hidden=!(context && enabled && activeCue==="home" && context.state!=="running");
-    if(score) score(enabled ? activeCue : null,musicVolume,scoreTime,scorePace);
+  const errorSoundtrack=courseMusic.find(soundtrack=>soundtrack.index===8);
+
+  const fortressSoundtrack=courseMusic.find(track=>track.index===5);
+  function fortressClock(){
+    const {media,playing,failed}=fortressSoundtrack;
+    return playing && !failed && !media.error && !media.paused && Number.isFinite(media.currentTime) ? media.currentTime : null;
   }
-  function setMenuMusic(screen) {
-    updateMusic(screen===null ? null : screen==="home" ? "home" : "select");
+  function errorClock() {
+    const {media,failed}=errorSoundtrack;
+    if(failed || media.error || !Number.isFinite(media.duration)) return null;
+    return {position:media.ended ? media.duration : media.currentTime,duration:media.duration};
   }
-  if(musicStart) musicStart.onclick=unlock;
+
+  function pauseCourseMusic() {
+    for(const soundtrack of courseMusic) {
+      soundtrack.media.pause();
+      soundtrack.playing=false;
+    }
+  }
+
+  function resetCourseMusic() {
+    pauseCourseMusic();
+    errorSoundtrack.failed=false;
+    fortressSoundtrack.failed=false;
+    for(const track of courseMusic) {
+      track.envelope=0;
+      const media=track.media;
+      if(media.currentTime>0) media.currentTime=0;
+      media.volume=0;
+    }
+  }
+
+  let pianoStep=0, pianoNext=0;
+  let muted=false, lastTick=-1, lastMap=-1, nextAccent=0, lastUpdate=-1;
+  try { muted=localStorage.getItem("apex-dream-muted")==="true"; } catch {}
   const control=document.getElementById("sound");
   const homeControl=document.getElementById("home-sound");
   const label=()=>{
@@ -100,10 +152,7 @@ const raceSound = (() => {
       context=new Audio();
       master=gain(context.destination,muted ? 0 : .71);
       effects=gain(master,1);
-      musicBus=gain(master,musicLevel);
-      score=createRoadScore(context,musicBus);
-      context.onstatechange=syncMusic;
-      syncMusic();
+      piano=gain(master);
       ambience=gain(effects);
       noise=context.createBuffer(1,context.sampleRate*4,context.sampleRate);
       const samples=noise.getChannelData(0);
@@ -286,44 +335,89 @@ const raceSound = (() => {
     }
   }
 
-  const courseCues=["city","fields","ocean","glacier","stars","fortress","launch","dream","fracture"];
-  const transitions={
-    lostTime:"breach", errorReveal:"breach", fortressExit:"recovery",
-    fortressIntro:"reveal", coreFall:"collapse"
-  };
-  function updateMusic(id,volume=1,seconds=0,pace=1) {
-    scoreTime=seconds;
-    scorePace=pace;
-    if(activeCue===id && volume===musicVolume) return;
-    activeCue=id;
-    musicVolume=volume;
-    syncMusic();
+  const bass=[50,45,47,42,43,38,43,45];
+  const harmony=[[57,62,66],[57,61,64],[59,62,66],[54,57,61],
+    [55,59,62],[54,57,62],[55,59,62],[57,61,64]];
+  const theme=[[78,78],[76,76],[74,74],[73,73],[71,71],[69,69],[71,71],[73,73],
+    [74,66],[69,71],[73,66],[69,66],[67,71],[69,66],[67,62],[64,73]];
+
+  function pianoNote(midi,at,volume,length) {
+    const release=at+length;
+    const hz=440*2**((midi-69)/12);
+    const voiceGain=gain(piano);
+    voiceGain.gain.setValueAtTime(.0001,at);
+    voiceGain.gain.exponentialRampToValueAtTime(volume,at+.014);
+    voiceGain.gain.exponentialRampToValueAtTime(volume*.30,at+.22);
+    voiceGain.gain.exponentialRampToValueAtTime(.0001,release);
+    for(const [multiple,level] of [[1,1],[2,.20],[3,.055]]) {
+      const harmonic=gain(voiceGain,level);
+      const voice=oscillator(harmonic,"sine",hz*multiple);
+      voice.start(at);
+      voice.stop(release+.015);
+      voice.onended=()=>{ voice.disconnect(); harmonic.disconnect(); };
+    }
+    // Disconnect the note envelope after its last partial ends.
+    const cleanup=oscillator(gain(voiceGain,0),"sine",40);
+    cleanup.start(at);
+    cleanup.stop(release+.022);
+    cleanup.onended=()=>{ cleanup.disconnect(); voiceGain.disconnect(); };
   }
 
-  const fortressClock=()=>score?.fortressClock?.() ?? null;
-  function update(course,next,run,state) {
-    const racing=state==="race";
-    const transition=run.transition?.kind;
-    if(racing) {
-      const cue=transitions[transition] ?? (course.chapterTwo ? "story" : courseCues[course.index] ?? "city");
-      const fading=transition==="arrival" || transition==="dive" || transition==="racePortal";
-      if(cue==="fortress"){
-        // Preserve the actual playhead across pauses, including the countdown.
-        const seconds=fortressClock() ?? ((run.fortressScoreTime||0)+Math.max(0,run.elapsed-(run.fortressTimeAt||0)));
-        run.fortressScoreTime=seconds;
-        run.fortressTimeAt=run.elapsed;
-        updateMusic(cue,fading ? .44 : run.countdown>0 ? .65 : 1,seconds);
-      }
-      else if(cue==="fracture" && run.countdown>0) updateMusic("breach",.55);
-      else updateMusic(cue,fading ? .44 : run.countdown>0 ? .65 : 1,
-        transition ? run.transition.time : Math.max(0,run.elapsed),run.speedScale||1);
-    } else if(state==="pause"){
-      // Suspend the music bus while the playhead is stationary. Preserve pause-menu controls.
-      updateMusic(null,0);
-    } else if(state!=="menu") {
-      updateMusic(state==="ending" ? "ending" : state==="errorFailure" ? "collapse" : activeCue,
-        1,state==="ending" ? (poemEnding?.elapsed||0) : 0);
+  function playCanon(now,active,volume) {
+    set(piano.gain,active ? .51*volume : 0,.22);
+    if(!active) {
+      pianoStep=0;
+      pianoNext=0;
+      return;
     }
+    if(!pianoNext || pianoNext<now-.6) pianoNext=now+.045;
+    while(pianoNext<now+.27) {
+      const bar=Math.floor(pianoStep/4);
+      const pulse=pianoStep%4;
+      const chord=bar%8;
+      if(pulse===0) pianoNote(bass[chord],pianoNext,.076,2.3);
+      pianoNote(harmony[chord][[0,1,2,1][pulse]],pianoNext,.038,1.65);
+      if(pulse%2===0) pianoNote(theme[bar%theme.length][pulse/2],pianoNext+.035,.066,2.1);
+      pianoStep++;
+      pianoNext+=.63;
+    }
+  }
+
+  function update(course,next,run,state,dt=0) {
+    const racing=state==="race";
+    const transition=run.transition;
+    const soundtrackIndex=course.chapterTwo ? -1 : course.index>=9 ? 0 : course.index;
+    const leaving=transition && transition.kind!=="fortressIntro";
+    const outgoing=courseMusic.some(track=>track.index!==soundtrackIndex && track.envelope>0);
+    for(const soundtrack of courseMusic) {
+      const {index,media,volume}=soundtrack;
+      const active=soundtrackIndex===index && state!=="menu";
+      if(index===8) {
+        const rate=run.speedScale;
+        if(media.playbackRate!==rate) media.playbackRate=rate;
+      }
+      const wanted=active && racing && run.countdown<=0 && !leaving && !outgoing;
+      media.muted=muted;
+      if(state==="pause") continue;
+      const previous=soundtrack.envelope||0;
+      const envelope=wanted ? Math.min(volume,previous+volume*dt/1.1) :
+        Math.max(0,previous-volume*dt/1.45);
+      soundtrack.envelope=envelope;
+      const level=envelope*musicLevel;
+      if(media.volume!==level) media.volume=level;
+      const playing=wanted || (soundtrack.playing && envelope>0);
+      if(playing && !soundtrack.playing && !media.ended) {
+        media.play().catch(()=>{soundtrack.failed=true;});
+      }
+      if(!playing && soundtrack.playing) media.pause();
+      soundtrack.playing=playing;
+      if(!active && !playing && media.currentTime>0) media.currentTime=0;
+    }
+    const inDream=course.index===7 && state!=="menu" && state!=="ending";
+    const dreamGain=state==="victory" ? Math.max(0,((run.victoryTime ?? 3)-1.55)/1.45) :
+      Math.min(1,run.elapsed/1.1);
+    const dreamPlaying=inDream && !outgoing && !leaving && run.countdown<=0 && (racing || state==="victory" && dreamGain>0);
+    const custom=window.dreamMusic?.update(dreamPlaying,muted,inDream,(run.memory?.rate ?? 1)*run.speedScale,dreamGain*musicLevel);
     if(!context || context.state!=="running") return;
     const now=context.currentTime;
     if(now-lastUpdate<.032) return;
@@ -331,6 +425,7 @@ const raceSound = (() => {
     const dream=course.index===7 || run.transition?.kind==="coreFall";
     const fall=run.transition?.kind==="coreFall" ? Math.max(0,Math.min(1,run.transition.time/2.6)) : 0;
     set(effects.gain,(dream ? .5 : 1)*(1-fall),dream ? .18 : .48);
+    playCanon(now,dreamPlaying && !custom,dreamGain*musicLevel);
     set(ambience.gain,["lostTime","fortressExit"].includes(run.transition?.kind) ? 0 : racing ? .60 : .11,.25);
     const index=course.index>=9 ? 0 : course.index;
     const quiet=index===4 || index===5;
@@ -416,7 +511,7 @@ const raceSound = (() => {
       lastMap=index;
       nextAccent=now+(index===6 ? .3 : .65);
     }
-    if(!course.chapterTwo && !transition && index!==8 && tick===0 && now>=nextAccent) {
+    if(!course.chapterTwo && index!==8 && tick===0 && now>=nextAccent) {
       if(!muted) accent(index,fraction);
       nextAccent=now+[2.4,2.8,3.5,2.2,4.4,20,5.3,3.8][index]+Math.random()*1.35;
     }
@@ -424,37 +519,75 @@ const raceSound = (() => {
 
   control.onclick=()=>{
     muted=!muted;
+    mainlineSelect.muted=muted;
+    if(muted) {
+      menuMusic?.pause();
+      musicPrompt.hidden=true;
+    }
+    else resumeMenuMusic();
     label();
     try { localStorage.setItem("apex-dream-muted",String(muted)); } catch {}
-    if(!muted) unlock();
+    if(!muted) {
+      unlock();
+      for(const {playing,media} of courseMusic) {
+        if(playing && media.paused && !media.ended) media.play().catch(()=>{});
+      }
+    }
     if(context) set(master.gain,muted ? 0 : .71);
-    syncMusic();
   };
   homeControl.onclick=control.onclick;
   if(!Audio) control.hidden=homeControl.hidden=true;
-  // A user gesture may be required before the browser will let Web Audio play.
-  if(Audio && !muted)unlock();
-  syncMusic();
-  document.addEventListener("visibilitychange",syncMusic);
-  document.addEventListener("pointerdown",unlock);
-  document.addEventListener("keydown",unlock);
-  document.addEventListener("click",event=>{
-    const button=event.target.closest?.("button, summary, #story, #error-failure");
-    if(!button || button.disabled || button.closest("#mobile-controls")) return;
-    unlock();
-    if(muted || !context) return;
-    if(button.id==="story-start") {
-      sweep(412,520,.13,.13,"sine",master);
-      sweep(620,782,.22,.085,"sine",master,.055);
-    } else {
-      sweep(710,530,.065,.073,"sine",master);
-      sweep(1260,1410,.09,.036,"sine",master,.024);
+  function finishMainlineSelect() {
+    waitingForMainlineMusic=false;
+    resumeMenuMusic();
+  }
+
+  function playMainlineSelect() {
+    if(muted) return;
+    waitingForMainlineMusic=true;
+    mainlineSelect.currentTime=0;
+    mainlineSelect.play().catch(finishMainlineSelect);
+  }
+
+  function resumeMenuMusic() {
+    if(menuMusic===mainlineMusic && waitingForMainlineMusic) return;
+    if(muted || !menuMusic?.paused) return;
+    const track=menuMusic;
+    track.play().then(()=>{
+      if(track===menuMusic) musicPrompt.hidden=true;
+    }).catch(error=>{
+      if(track===homeMusic && track===menuMusic && !muted && error.name==="NotAllowedError") {
+        musicPrompt.hidden=false;
+      }
+    });
+  }
+
+  const musicPrompt=document.getElementById("home-music-start");
+  musicPrompt.onclick=resumeMenuMusic;
+
+  function setMenuMusic(screen) {
+    const next=screen==="mainline" ? mainlineMusic : screen==="home" ? homeMusic : null;
+    if(next!==mainlineMusic && waitingForMainlineMusic) {
+      waitingForMainlineMusic=false;
+      mainlineSelect.pause();
     }
-  },true);
+    if(menuMusic===next) return;
+    if(menuMusic) {
+      menuMusic.pause();
+      menuMusic.currentTime=0;
+    }
+    musicPrompt.hidden=true;
+    menuMusic=next;
+    resumeMenuMusic();
+  }
+
+  // Browsers can defer audible playback until the first interaction.
+  window.addEventListener("click",resumeMenuMusic);
+  window.addEventListener("keydown",resumeMenuMusic);
   document.addEventListener("visibilitychange",()=>{
     // A hidden tab stops rendering before the paused mix can run.
     if(!document.hidden || !engine) return;
     for(const bus of [engine,tires,tires.scrub,road,jet]) set(bus.level.gain,0,.025);
   });
-  return {setMusicVolume,setEngineVolume,setDriftVolume,unlock,update,updateMusic,play,setMenuMusic,fortressClock};
+  return {setMusicVolume,setEngineVolume,setDriftVolume,unlock,update,play,pauseCourseMusic,resetCourseMusic,errorClock,fortressClock,playMainlineSelect,setMenuMusic};
 })();

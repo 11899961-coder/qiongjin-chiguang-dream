@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>穹尽驰光 | 主线剧情</title><link rel="stylesheet" href="style.css?v=6e937fd651"><link rel="stylesheet" href="story.css?v=7f31f7cf97"><link rel="stylesheet" href="language.css?v=185cd5cf87"><link rel="stylesheet" href="astral.css?v=de94c5f9a6">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>穹尽驰光 | 主线剧情</title><link rel="stylesheet" href="style.css?v=a6328a7102"><link rel="stylesheet" href="story.css?v=7f31f7cf97"><link rel="stylesheet" href="language.css?v=185cd5cf87"><link rel="stylesheet" href="astral.css?v=de94c5f9a6">
 <style id="drive-energy-style">
 /* Keep the race HUD anchored to the viewport, independent of lap text or speed. */
 body.play #hud.has-energy .bottom .progress {
@@ -290,12 +290,6 @@ body.mobile-drive.play #hud.story-energy ~ #mobile-controls .mobile-actions #mob
 <button id="sound" type="button" aria-label="游戏声音" aria-pressed="true">声音开</button>
 <button id="home-music-start" type="button" hidden>播放主界面音乐</button>
 <main id="menu" class="home-screen">
-<button id="app-store-guide-open" type="button" aria-haspopup="dialog">上传教程</button>
-<dialog id="app-store-guide" aria-labelledby="app-store-title">
-  <form method="dialog"><button type="submit" autofocus>关闭</button></form>
-  <h2 id="app-store-title">上架 Apple App Store</h2>
-  <iframe title="App Store 图文发布教程" src="app-store-guide.html" loading="lazy"></iframe>
-</dialog>
 <details id="home-settings">
   <summary aria-label="设置" title="设置"><span class="settings-gear" aria-hidden="true">⚙</span></summary>
   <div class="home-settings-panel">
@@ -366,6 +360,14 @@ body.mobile-drive.play #hud.story-energy ~ #mobile-controls .mobile-actions #mob
   <p><strong>星澜</strong> <span id="tutorial-message"></span></p>
   <form method="dialog"><button class="card" autofocus>我知道了</button></form>
 </dialog>
+<dialog id="reset-dialog" class="panel" aria-labelledby="reset-title" aria-describedby="reset-message">
+  <h2 id="reset-title">确认重置</h2>
+  <p id="reset-message"></p>
+  <form method="dialog">
+    <button class="card" value="cancel" autofocus>取消</button>
+    <button class="card" id="reset-confirm" value="confirm">继续</button>
+  </form>
+</dialog>
 <section id="versus-menu" hidden aria-labelledby="versus-title">
   <div class="versus-lobby">
     <div class="versus-atmosphere" aria-hidden="true">
@@ -409,6 +411,29 @@ body.mobile-drive.play #hud.story-energy ~ #mobile-controls .mobile-actions #mob
   <p id="duel-status" role="status"></p>
 </dialog>
 
+<section id="engine-draw" hidden aria-labelledby="engine-draw-title">
+  <div class="engine-page">
+    <div class="engine-heading"><h2 id="engine-draw-title">引擎抽卡</h2><output id="engine-balance"></output></div>
+    <p id="engine-pity"></p>
+    <p class="engine-rules">基础概率 · 3 星 77% / 4 星 20% / 5 星 3%<br>每 10 抽内保底四星，每 30 抽内保底五星。重复引擎返还 50 金币。</p>
+    <div id="engine-showcase" aria-label="五星引擎展示" hidden></div>
+    <div id="engine-flight" hidden aria-hidden="true"><div class="engine-speedlines"></div><div class="engine-tachometer"><i></i><span></span></div><span class="engine-burst"></span><span class="engine-whiteout"></span></div>
+    <ul id="engine-results" aria-live="polite" aria-label="抽取结果"></ul>
+    <div class="engine-actions">
+      <button id="engine-one" type="button"><strong>单抽</strong><small>100 金币</small></button>
+      <button id="engine-ten" type="button"><strong>十连</strong><small>1,000 金币</small></button>
+      <button id="engine-skip" type="button" hidden>跳过演出</button>
+      <button id="engine-back" type="button">返回主界面</button>
+    </div>
+  </div>
+</section>
+<section id="engine-library" hidden aria-labelledby="engine-library-title">
+  <div class="engine-page">
+    <div class="engine-heading"><h2 id="engine-library-title">选择引擎</h2><button id="engine-library-back" type="button">返回改装大厅</button></div>
+    <p id="engine-inventory"></p>
+    <div id="engine-library-list"></div>
+  </div>
+</section>
 <section id="garage" hidden aria-labelledby="garage-title">
   <div class="garage-heading">
     <button id="garage-back" type="button">← 返回主界面</button>
@@ -446,6 +471,7 @@ body.mobile-drive.play #hud.story-energy ~ #mobile-controls .mobile-actions #mob
 </section>
 <section id="ending" hidden aria-label="终章">
 <button id="ending-skip" class="sequence-skip" type="button">跳过报幕</button>
+  <audio id="ending-music" src="ending-music.mp3" preload="auto"></audio>
   <p id="ending-poem" lang="en"></p><strong id="ending-title" hidden>to you</strong>
 </section>
 <section id="hud" hidden>
@@ -496,38 +522,6 @@ body.mobile-drive.play #hud.story-energy ~ #mobile-controls .mobile-actions #mob
     <button id="mobile-dodge" type="button" data-drive-key="KeyF" hidden>躲避</button>
   </div>
 </div>
-<section id="engine-draw" hidden aria-labelledby="engine-draw-title">
-  <div class="engine-page">
-    <div class="engine-heading"><h2 id="engine-draw-title">引擎抽卡</h2><output id="engine-balance"></output></div>
-    <p id="engine-pity"></p>
-    <p class="engine-rules">基础概率 · 3 星 77% / 4 星 20% / 5 星 3%<br>每 10 抽内保底四星，每 30 抽内保底五星。重复引擎返还 50 金币。</p>
-    <div id="engine-showcase" aria-label="五星引擎展示" hidden></div>
-    <div id="engine-flight" hidden aria-hidden="true"><div class="engine-speedlines"></div><div class="engine-tachometer"><i></i><span></span></div><span class="engine-burst"></span><span class="engine-whiteout"></span></div>
-    <ul id="engine-results" aria-live="polite" aria-label="抽取结果"></ul>
-    <div class="engine-actions">
-      <button id="engine-one" type="button"><strong>单抽</strong><small>100 金币</small></button>
-      <button id="engine-ten" type="button"><strong>十连</strong><small>1,000 金币</small></button>
-      <button id="engine-skip" type="button" hidden>跳过演出</button>
-      <button id="engine-back" type="button">返回主界面</button>
-    </div>
-  </div>
-</section>
-<section id="engine-library" hidden aria-labelledby="engine-library-title">
-  <div class="engine-page">
-    <div class="engine-heading"><h2 id="engine-library-title">选择引擎</h2><button id="engine-library-back" type="button">返回改装大厅</button></div>
-    <p id="engine-inventory"></p>
-    <div id="engine-library-list"></div>
-  </div>
-</section>
-
-<dialog id="reset-dialog" class="panel" aria-labelledby="reset-title" aria-describedby="reset-message">
-  <h2 id="reset-title">确认重置</h2>
-  <p id="reset-message"></p>
-  <form method="dialog">
-    <button class="card" value="cancel" autofocus>取消</button>
-    <button class="card" id="reset-confirm" value="confirm">继续</button>
-  </form>
-</dialog>
 <section id="achievement-gallery" hidden aria-labelledby="achievement-gallery-title">
   <header><div><h2 id="achievement-gallery-title">成就</h2><p>每一段长路，都留下属于你的光。</p></div><button id="achievement-gallery-back" type="button">返回 · O</button></header>
   <h2 class="achievement-category">主线旅程</h2>
@@ -545,20 +539,15 @@ body.mobile-drive.play #hud.story-energy ~ #mobile-controls .mobile-actions #mob
 <script src="skyways.js?v=006780724c"></script>
 <script src="glass-probes.js?v=33ba00e0f9"></script>
 <script src="renderer.js?v=327b908589"></script>
-<script src="score.js?v=6bdd670972"></script>
-<script src="sound.js?v=30aa7cc32c"></script>
-<script src="game.js?v=e33c0c8804"></script>
+<script src="dream-music.js"></script>
+<script src="sound.js?v=c4f6d54560"></script>
+<script src="game.js?v=c6302c4eaa"></script>
 <script src="passage.js?v=ea769588a7"></script>
 <script src="setpieces.js?v=87757e5352"></script>
 <script src="districts.js?v=3ce23882d3"></script>
 <script src="cinema.js?v=0a02517c25"></script>
 <script src="wild.js?v=f94494877a"></script>
 <script src="citadels.js?v=07d86aede0"></script>
-<script>
-  const guideButton=document.getElementById("app-store-guide-open");
-  const uploadGuide=document.getElementById("app-store-guide");
-  guideButton.addEventListener("click",()=>uploadGuide.showModal());
-</script>
 <div id="chapter-two-caption" hidden><strong></strong><p></p><small></small></div>
-<script src="chapter-two.js?v=057f7025e5"></script>
+<script src="chapter-two.js?v=225da7cf42"></script>
 </body></html>
