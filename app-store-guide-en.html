@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beyond the Dome · App Store Publishing Guide</title>
+<style>
+  :root {color-scheme:dark}
+  body {margin:0;background:#141e32;color:#eef4ff;font:16px/1.75 system-ui,sans-serif}
+  main {max-width:820px;margin:auto;padding:clamp(16px,4vw,38px)}
+  h1,h2 {line-height:1.25}
+  h1 {font-size:clamp(25px,5vw,38px);margin-top:0}
+  p,figcaption {color:#d4dff2}
+  a {color:#b8dcff}
+  nav {display:flex;flex-wrap:wrap;gap:8px 14px}
+  nav a {padding:2px 8px;border:1px solid #536789;border-radius:6px}
+  ol {padding-left:1.6em}
+  ol li {padding:12px 0;border-bottom:1px solid #475975}
+  li strong {font-size:1.15rem}
+  figure {margin:14px 0}
+  figure img {display:block;width:100%;height:auto;border-radius:10px}
+  figcaption {font-size:.91rem;margin:4px 0}
+  pre {padding:12px;overflow:auto;background:#0c1424;border-radius:8px}
+  code {color:#e1ceff}
+  details {background:#1e2d49;padding:8px 12px;margin:8px 0;border-radius:8px}
+  summary {cursor:pointer}
+  main {overflow-wrap:anywhere}
+  nav a,li > a {display:inline-block}
+  li > a {margin:0 1em .5em 0}
+  .diagram {container-type:inline-size;position:relative;line-height:1.18}
+  .diagram header {display:flex;align-items:center;position:absolute;inset:7% 4% auto;height:14%;background:#1d2b49;font-size:3.25cqw;font-weight:600;padding:0 .8%}
+  .step {display:flex;flex-direction:column;justify-content:center;gap:.52cqw;position:absolute;left:11.6%;right:5.7%;height:17.5%;background:#13213b;padding-left:.65%;font-size:2.48cqw}
+  .step b {color:#b8dcff;font-size:2.28cqw}
+  .step:nth-of-type(1) {top:24.4%}
+  .step:nth-of-type(2) {top:46.9%}
+  .step:nth-of-type(3) {top:69.4%}
+  @media(max-width:675px) {
+    .diagram {padding:12px;background:#1d2b49;border:1px solid #536789;border-radius:10px;counter-reset:step}
+    .diagram > img {display:none}
+    .diagram header,.step {position:static;display:block;height:auto;padding:0;font-size:16px;line-height:1.45}
+    .step {padding:10px;margin-top:9px;font-size:14px;border-radius:7px;counter-increment:step}
+    .step b {display:block;margin-bottom:3px;font-size:14px}
+    .step b::before {content:counter(step) " · "}
+  }
+</style>
+</head>
+<body>
+<main>
+<h1>Publishing Beyond the Dome on the App Store</h1>
+<p>The game you’re playing on your Mac runs in a browser. To share it on the App Store, you’ll package the game as an iPhone app, test it on a phone, then use Xcode to send it to Apple for review.</p>
+<nav aria-label="Guide contents">
+  <a href="#account">Ask a parent</a>
+  <a href="#tools">Install the tools</a>
+  <a href="#package">Package the game</a>
+  <a href="#device">Test on iPhone</a>
+  <a href="#store">Create the listing</a>
+  <a href="#upload">Upload and submit</a>
+  <a href="#help">Troubleshooting</a>
+</nav>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/roadmap.png" width="1080" height="510" alt="">
+        <header>From your Mac to the App Store</header>
+        <div class="step"><b>Get ready</b>You prepare the game. A parent handles the developer account.</div>
+        <div class="step"><b>Build and test</b>Terminal → Xcode → Connect iPhone → Run ▶</div>
+        <div class="step"><b>Publish</b>Archive → App Store Connect → TestFlight → App Review</div>
+      </div>
+      <figcaption>The steps from a web game on your Mac to a published iPhone app.</figcaption>
+    </figure>
+<ol>
+  <li id="account">
+    <strong>Ask a parent to help</strong>
+    <p>You can build the game, take screenshots, and test it yourself. To publish it, ask a parent to enroll in the Apple Developer Program with their own Apple Account. Apple requires the person enrolling to be of legal age in their region. Your parent can handle registration, pay the fee shown on the enrollment page, and review and accept Apple’s agreements.</p>
+    <a href="https://developer.apple.com/programs/enroll/" target="_blank" rel="noopener">Apple Developer Program enrollment</a>
+  </li>
+  <li id="tools">
+    <strong>Install two tools on your Mac</strong>
+    <p>Find <b>Xcode</b> in the Mac App Store and click <b>Get</b>. Open it once and follow the prompts to install iOS support. You’ll use Xcode to run the game on your phone and upload it to Apple.</p>
+    <p>Download the version of Node.js marked <b>LTS</b> from the official website. Install it so you can use npm to get the packaging tools in the next step.</p>
+    <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">Download Node.js</a>
+    <a href="https://developer.apple.com/app-store/submitting/" target="_blank" rel="noopener">Check Apple’s Xcode requirements</a>
+  </li>
+  <li id="package">
+    <strong>Make an iPhone version</strong>
+    <p>Find the release folder in Finder. Open <b>Terminal</b> using Spotlight. Copy one command at a time, press Return, and wait for the prompt to come back before running the next line. The first command creates a separate project folder in Documents.</p>
+    <p>Before running the final command, replace <code>yourname</code> with a name in Latin letters, such as your team name. Use the same bundle ID, shown here as <code>com.yourname.qiongjin</code>, in Capacitor, Xcode, and App Store Connect.</p>
+    <pre><code>mkdir -p ~/Documents/QiongJin-iOS/www
+cd ~/Documents/QiongJin-iOS
+npm init -y
+npm install @capacitor/core @capacitor/ios
+npm install -D @capacitor/cli
+npx cap init "Beyond the Dome" com.yourname.qiongjin --web-dir www</code></pre>
+    <p>In Finder, press <b>⌘ ⇧ G</b> and enter <code>~/Documents/QiongJin-iOS/www</code>. Copy the contents of the release folder into <code>www</code>, including the web pages, scripts, stylesheets, images, and the entire <code>vendor</code> folder. You should see <code>index.html</code> as soon as you open <code>www</code>. You can skip the Mac launchers ending in <code>.command</code>.</p>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/finder.png" width="1080" height="510" alt="">
+        <header>Finder · Check the www folder</header>
+        <div class="step"><b>Go to the folder</b>Command + Shift + G → ~/Documents/QiongJin-iOS/www</div>
+        <div class="step"><b>Copy the game files here</b>index.html, game.js, renderer.js, sound.js and other web files</div>
+        <div class="step"><b>Keep folders intact</b>Copy vendor/, guide-images/, and all remaining game assets.</div>
+      </div>
+      <figcaption>The game files go directly inside www. Keep the original folder structure.</figcaption>
+    </figure>
+    <p>Return to Terminal and run these two commands in the project folder.</p>
+    <pre><code>npx cap add ios
+npx cap open ios</code></pre>
+    <p>When the <b>App</b> project opens in Xcode, you’re ready to test. After each game update, copy the new files into <code>www</code> and run <code>npx cap sync ios</code> from <code>~/Documents/QiongJin-iOS</code>.</p>
+  </li>
+  <li id="device">
+    <strong>Test on your own iPhone</strong>
+    <p>Ask your parent to sign in under <b>Xcode → Settings → Accounts</b>. Select the blue <b>App</b> project on the left, then choose <b>TARGETS → App → Signing &amp; Capabilities</b>. Check <b>Automatically manage signing</b>, select the correct <b>Team</b>, and make sure <b>Bundle Identifier</b> matches the ID you used above.</p>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/signing.png" width="1080" height="510" alt="">
+        <header>Xcode · Choose your signing team</header>
+        <div class="step"><b>In the project navigator</b>Blue App icon → TARGETS → App</div>
+        <div class="step"><b>In the editor</b>Signing &amp; Capabilities → Automatically manage signing</div>
+        <div class="step"><b>Check both settings</b>Use your parent’s team and the Bundle ID from the setup step.</div>
+      </div>
+      <figcaption>Set the team and check the bundle identifier in Xcode.</figcaption>
+    </figure>
+    <p>Connect your iPhone with a cable. Unlock it and tap <b>Trust</b> when prompted. If Xcode asks for Developer Mode, open <b>Settings → Privacy &amp; Security → Developer Mode</b> on the iPhone. Follow the prompts to restart and confirm.</p>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/device.png" width="1080" height="510" alt="">
+        <header>Xcode · Test on your iPhone</header>
+        <div class="step"><b>Connect and unlock your iPhone</b>Tap Trust. Turn on Developer Mode if prompted.</div>
+        <div class="step"><b>Choose your run destination</b>Xcode device menu → Your iPhone</div>
+        <div class="step"><b>Run the game</b>Click ▶ and wait for the game to open on your phone.</div>
+      </div>
+      <figcaption>Connect your iPhone, select it in Xcode, and run the game.</figcaption>
+    </figure>
+    <p>Select your iPhone in the Xcode toolbar and click ▶. When the game opens, go to <b>Settings</b> on the main menu and switch <b>Controls</b> to <b>Mobile</b>. Test touch steering, drifting, gyro steering, and music. Repeat the test in Airplane Mode. Try <b>Fire</b> in the Dome Fortress and <b>Evade</b> in the Distortion Rift.</p>
+  </li>
+  <li id="store">
+    <strong>Create the store listing with your parent</strong>
+    <p>Open App Store Connect and choose <b>My Apps → + → New App</b>. Select iOS. Enter the game’s name, primary language, and bundle ID. If the ID is missing from the menu, ask your parent to register it under <b>Identifiers</b> in their developer account, then return to this page.</p>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/store.png" width="1080" height="510" alt="">
+        <header>App Store Connect · Create an app</header>
+        <div class="step"><b>My Apps</b>Click + → New App</div>
+        <div class="step"><b>Set up the listing</b>Choose iOS and the primary language of your store page.</div>
+        <div class="step"><b>Identify the app</b>Match the Bundle ID in Xcode. Choose an internal SKU.</div>
+      </div>
+      <figcaption>Enter the platform, language, bundle ID, and SKU in App Store Connect.</figcaption>
+    </figure>
+    <p>Prepare a description, screenshots of actual gameplay, and an icon. Set the icon in Xcode under <b>Assets → AppIcon</b>. With your parent, complete the privacy questionnaire and age rating, then enter your support and privacy policy URLs. Check your rights to distribute every photo, music track, and sound effect in the game. Replace any asset whose license is unclear.</p>
+    <a href="https://appstoreconnect.apple.com/" target="_blank" rel="noopener">Open App Store Connect</a>
+    <a href="https://developer.apple.com/account/resources/identifiers/list" target="_blank" rel="noopener">Register an App ID</a>
+  </li>
+  <li id="upload">
+    <strong>Upload the game, test it in TestFlight, and submit it for review</strong>
+    <p>Choose <b>Any iOS Device</b> in the Xcode toolbar, then <b>Product → Archive</b> in the menu bar. When <b>Organizer</b> opens, select the new archive. Click <b>Distribute App → App Store Connect</b> and follow the upload prompts. Increase the <b>Build</b> number in Xcode before each new upload.</p>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/upload.png" width="1080" height="510" alt="">
+        <header>Xcode · Upload your build</header>
+        <div class="step"><b>Choose a generic device</b>Device menu → Any iOS Device (the name may vary)</div>
+        <div class="step"><b>Create an archive</b>Product → Archive</div>
+        <div class="step"><b>Upload from Organizer</b>Latest archive → Distribute App → App Store Connect</div>
+      </div>
+      <figcaption>Archive in Xcode, then upload the archive from Organizer.</figcaption>
+    </figure>
+    <p>In App Store Connect, open your game’s <b>TestFlight</b> tab. Wait for Apple to finish processing the build. Create a group under <b>Internal Testing</b>, add the build, and invite testers with the required account access.</p>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/flight.png" width="1080" height="510" alt="">
+        <header>TestFlight · Invite your family</header>
+        <div class="step"><b>Find the build</b>App Store Connect → Your app → TestFlight</div>
+        <div class="step"><b>Set up internal testing</b>Create a group. Add the build and eligible testers.</div>
+        <div class="step"><b>On the tester’s iPhone</b>Open TestFlight → Accept invitation → Install → Start a race</div>
+      </div>
+      <figcaption>Add a processed build to an internal group and invite testers.</figcaption>
+    </figure>
+    <p>Family members can install TestFlight on their iPhones, accept the invitation, and tap <b>Install</b>. For friends without App Store Connect accounts, use <b>External Testing</b>. Apple usually reviews the first build before external testing can begin.</p>
+    <p>Once testing is complete, open the version page in App Store Connect. Select the build you tested and fill in the App Review contact information. In the review notes, you can write “Open Settings on the main menu, switch Controls to Mobile, then choose Free race to start driving.”</p>
+    <figure>
+      <div class="diagram">
+        <img src="guide-images/review.png" width="1080" height="510" alt="">
+        <header>App Store Connect · Submit for review</header>
+        <div class="step"><b>Check the store listing</b>Screenshots, age rating, privacy answers, support and privacy URLs</div>
+        <div class="step"><b>Attach a build</b>Version page → Build → Select the build you tested</div>
+        <div class="step"><b>Send it to Apple</b>Add for Review → Submit for Review → Check the status</div>
+      </div>
+      <figcaption>Attach the tested build to the store version and submit it for review.</figcaption>
+    </figure>
+    <p>Choose <b>Add for Review</b>, then <b>Submit for Review</b>. After Apple approves the game, your chosen release setting determines when it goes live. If you chose manual release, return to the version page and click <b>Release This Version</b>.</p>
+    <a href="https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/" target="_blank" rel="noopener">Apple’s guide to uploading builds</a>
+  </li>
+</ol>
+<section id="help">
+  <h2>Troubleshooting</h2>
+  <details>
+    <summary>Terminal says <code>command not found: npm</code></summary>
+    <p>Install Node.js LTS, then quit and reopen Terminal. Run <code>node -v</code> and <code>npm -v</code>. Each command should print a version number.</p>
+  </details>
+  <details>
+    <summary>Capacitor can’t find index.html</summary>
+    <p>In Finder, open <code>~/Documents/QiongJin-iOS/www</code>. The file <code>index.html</code> should be right there. If it’s inside another game folder, move that folder’s contents up into <code>www</code>.</p>
+  </details>
+  <details>
+    <summary>Xcode needs a team or says the bundle ID is taken</summary>
+    <p>Open <b>Signing &amp; Capabilities</b> and choose the team for your parent’s account. If the ID is taken, choose a unique one. Make it match in the Capacitor configuration, Xcode, and App Store Connect.</p>
+  </details>
+  <details>
+    <summary>The iPhone shows a black screen or the controls don’t respond</summary>
+    <p>Check that you copied the images and <code>vendor</code> folder with the web pages. Run <code>npx cap sync ios</code>, then click ▶ in Xcode. In the game’s settings, switch to mobile controls. If the screen stays black, note the iPhone model and iOS version. Ask your parent to help you find the first red error in the log at the bottom of Xcode.</p>
+  </details>
+  <details>
+    <summary>The uploaded build isn’t showing up</summary>
+    <p>Check its processing status in TestFlight and look for email from Apple. If the upload failed because the build number was already used, increase <b>Build</b> in Xcode, for instance from 1 to 2. Archive and upload again.</p>
+  </details>
+  <details>
+    <summary>Apple asks for changes</summary>
+    <p>Read the review message in App Store Connect. You can correct the store listing there. If the game itself needs changes, sync the updated files, increase the build number, archive and upload again, then select the new build for review.</p>
+  </details>
+</section>
+</main>
+</body>
+</html>

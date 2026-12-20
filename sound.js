@@ -3,18 +3,36 @@
 const raceSound = (() => {
   const Audio = window.AudioContext || window.webkitAudioContext;
   let context, master, effects, ambience, noise, engine, road, tires, maps, waves, windmill, deepCurrent, sand, breeze;
-  let musicBus, activeCue, musicVolume, musicStep=0, nextBeat=0;
-  let scoreVoices, musicOutput;
+  let score, activeCue="home", musicVolume=1, scoreTime=0, scorePace=1;
+  const musicStart=document.getElementById("home-music-start");
   let muted=false, lastTick=-1, lastMap=-1, nextAccent=0, lastUpdate=-1;
   try { muted=localStorage.getItem("apex-dream-muted")==="true"; } catch {}
+  let musicBus;
+  let musicLevel=1;
+  function setMusicVolume(fraction) {
+    if(!Number.isFinite(fraction))return;
+    // 80% preserves the authored mix and leaves room to turn it up.
+    musicLevel=Math.max(0,Math.min(1,fraction))/.8;
+    if(musicBus) set(musicBus.gain,musicLevel,.025);
+  }
+  function syncMusic() {
+    const enabled=!muted && !document.hidden;
+    if(musicStart) musicStart.hidden=!(context && enabled && activeCue==="home" && context.state!=="running");
+    if(score) score(enabled ? activeCue : null,musicVolume,scoreTime,scorePace);
+  }
+  function setMenuMusic(screen) {
+    updateMusic(screen===null ? null : screen==="home" ? "home" : "select");
+  }
+  if(musicStart) musicStart.onclick=unlock;
   const control=document.getElementById("sound");
   const homeControl=document.getElementById("home-sound");
   const label=()=>{
-    control.textContent=muted ? "声音关" : "声音开";
+    control.textContent=muted ? raceText("声音关") : raceText("声音开");
     control.setAttribute("aria-pressed",String(!muted));
     homeControl.textContent=control.textContent;
     homeControl.setAttribute("aria-checked",String(!muted));
   };
+  document.addEventListener("race-language",label);
   label();
 
   function gain(destination,volume=0) {
@@ -60,51 +78,57 @@ const raceSound = (() => {
     oscillator(gain(destination,volume),type,hz).start();
   }
 
+  // Motor volume is independent of the shared effects and music buses.
+  // Keep the saved drift slider and reserve headroom when the two effects overlap.
+  const drivingFxPeak=.65;
+  let engineVolume=.65, drivingFxVolume=.8, drivingFxBus, jet, jetStart;
+  function setDriftVolume(fraction) {
+    if(!Number.isFinite(fraction)) return;
+    drivingFxVolume=Math.max(0,Math.min(1,fraction));
+    if(drivingFxBus) set(drivingFxBus.gain,drivingFxVolume*drivingFxPeak,.025);
+  }
+  const gearEdges=[0,16,29,44,63,84,119];
+  function setEngineVolume(fraction) {
+    if(!Number.isFinite(fraction)) return;
+    engineVolume=Math.max(0,Math.min(1,fraction));
+    if(engine) set(engine.volume.gain,engineVolume,.025);
+  }
+
   function unlock() {
     if(!Audio) return;
     if(!context) {
       context=new Audio();
       master=gain(context.destination,muted ? 0 : .71);
       effects=gain(master,1);
-      musicOutput=context.createDynamicsCompressor();
-      musicOutput.threshold.value=-8;
-      musicOutput.knee.value=8;
-      musicOutput.ratio.value=5;
-      musicOutput.connect(master);
-      scoreVoices={
-        pluck:context.createPeriodicWave(new Float32Array(6),
-          new Float32Array([0,1,.38,.08,.13,.03])),
-        glass:context.createPeriodicWave(new Float32Array(9),
-          new Float32Array([0,1,0,.18,0,.06,0,.13,.04])),
-        keys:context.createPeriodicWave(new Float32Array(7),
-          new Float32Array([0,1,.24,.09,.035,.025,.014])),
-        strings:context.createPeriodicWave(new Float32Array(8),
-          new Float32Array([0,1,.36,.24,.14,.095,.065,.04])),
-        horns:context.createPeriodicWave(new Float32Array(7),
-          new Float32Array([0,1,.57,.35,.12,.05,.027])),
-        choir:context.createPeriodicWave(new Float32Array(9),
-          new Float32Array([0,1,.19,.10,.31,.16,.05,.015,.01]))
-      };
+      musicBus=gain(master,musicLevel);
+      score=createRoadScore(context,musicBus);
+      context.onstatechange=syncMusic;
+      syncMusic();
       ambience=gain(effects);
       noise=context.createBuffer(1,context.sampleRate*4,context.sampleRate);
       const samples=noise.getChannelData(0);
       for(let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
-      const level=gain(effects);
-      const low=filter(level,"lowpass",330,.56);
+      const volume=gain(effects,engineVolume);
+      const level=gain(volume);
+      const low=filter(level,"lowpass",330,.64);
       const exhaust=filter(low,"highpass",33,.64);
       const firing=oscillator(exhaust,"sine",36);
-      // A rounded exhaust pulse with softer upper harmonics than a sawtooth.
+      // Uneven combustion pulses, a half-speed exhaust note and intake noise.
       firing.setPeriodicWave(context.createPeriodicWave(
-        new Float32Array([0,.74,.31,.18,.08,.064,.032,.023]),
-        new Float32Array([0,0,-.074,.05,.016,-.021,.009,0])
+        new Float32Array([0,.72,.38,.24,.09,.078,.049,.023]),
+        new Float32Array([0,0,-.13,.10,.042,-.031,.019,0])
       ));
-      const rumble=oscillator(gain(exhaust,.23),"sine",18);
-      const texture=bed(exhaust,"bandpass",190,0,.75);
+      const rumble=oscillator(gain(exhaust,.29),"triangle",18);
+      const texture=bed(exhaust,"bandpass",230,0,.83);
       firing.start();
       rumble.start();
-      engine={level,low,firing,rumble,texture,previousSpeed:0,previousTime:0,load:0};
+      engine={volume,level,low,firing,rumble,texture,previousSpeed:0,previousTime:0,load:0,gear:0,shiftAt:-1};
       road=bed(effects,"lowpass",760,0);
-      tires=bed(effects,"lowpass",480,0,.55);
+      // Both tire layers are streamed continuously, including rapid drift taps.
+      drivingFxBus=gain(effects,drivingFxVolume*drivingFxPeak);
+      tires=bed(drivingFxBus,"bandpass",640,0,.90);
+      tires.scrub=bed(drivingFxBus,"bandpass",1350,0,6.5);
+      jet=bed(drivingFxBus,"bandpass",870,0,.84);
 
       maps=Array.from({length:8},()=>gain(ambience));
       bed(maps[0],"lowpass",440,.48);
@@ -161,6 +185,11 @@ const raceSound = (() => {
   }
 
   function play(event,amount=1) {
+    if(event==="turboCut") {
+      if(jetStart)set(jetStart.gain,0,.009);
+      if(jet)set(jet.level.gain,0,.009);
+      return;
+    }
     if(!context || context.state!=="running" || muted) return;
     if(event==="abyss") {
       burst(1350,145,2.8,.43,"lowpass");
@@ -197,12 +226,25 @@ const raceSound = (() => {
     } else if(event==="scrape") {
       burst(2400,530,.28,.48*amount,"bandpass");
       sweep(141,52,.24,.11*amount,"triangle");
+    } else if(event==="rampLift") {
+      burst(315,1200,.26,.19*amount,"bandpass");
+      sweep(107,59,.23,.102*amount,"sine");
     } else if(event==="land") {
+      burst(1400,370,.145,.14*amount,"bandpass",effects,.025);
       burst(185,60,.25,.51*amount);
       sweep(77,32,.24,.21*amount);
     } else if(event==="splash") {
       burst(2600,260,1.12,.75,"lowpass");
       sweep(120,45,.67,.19);
+    } else if(event==="turboJet") {
+      // Bypass valve crack, impeller spin-up and a falling pressure whistle.
+      // Give each burst its own envelope. A rapid restart must not
+      // bring back the delayed whistle from the interrupted charge.
+      jetStart=gain(drivingFxBus,1.32);
+      burst(3900,1450,.22,.245,"bandpass",jetStart);
+      sweep(127,228,.39,.115,"triangle",jetStart);
+      burst(720,2600,.56,.30,"bandpass",jetStart,.025);
+      sweep(865,446,.44,.042,"sine",jetStart,.17);
     } else if(event==="arrival") {
       sweep(118,48,1.3,.145);
       burst(130,1800,1.7,.38,"bandpass");
@@ -244,215 +286,43 @@ const raceSound = (() => {
     }
   }
 
-  // Each row voices one bar: bass, two inner voices, and a color tone.
-  const openChords=[[45,60,64,71],[41,57,64,67],[48,59,64,67],[43,57,62,69],
-    [45,60,65,72],[38,57,60,64],[41,60,64,69],[43,59,62,67]];
-  const darkChords=[[45,60,64,70],[46,58,61,65],[41,56,60,66],[40,56,62,65],
-    [45,57,63,67],[42,57,60,66],[41,56,62,65],[40,56,62,68]];
-  const resolvedChords=[[48,59,64,67],[43,57,62,69],[45,60,64,71],[41,57,60,64],
-    [38,57,60,64],[43,59,62,69],[48,59,64,67],[48,60,64,72]];
-  // Motif of the journey, with the gaps written into the melody.
-  const melody=[[null,76,71,72],[null,69,67,null],[74,null,76,79],[74,71,null,69],
-    [null,77,72,76],[null,74,69,72],[76,null,81,79],[74,71,67,null]];
-  const ascentMelody=[[69,null,72,76],[77,null,76,null],[79,81,null,84],[83,null,79,null],
-    [81,76,77,null],[74,null,77,76],[72,76,81,84],[83,79,74,null]];
-  const resolvedAscent=[[67,null,72,76],[74,null,76,79],[81,79,76,null],[77,null,72,69],
-    [74,77,null,81],[79,null,74,71],[76,79,null,84],[84,null,null,null]];
-  const homeChords=[[38,57,64,65],[46,57,62,65],[41,57,60,67],[48,55,62,64],
-    [43,58,62,69],[46,57,62,65],[45,55,61,64],[38,57,64,65]];
-  const homeTheme=[[null,69,74,null],[72,null,77,76],[72,67,null,69],[null,64,67,null],
-    [null,69,74,null],[77,null,81,79],[76,73,null,76],[74,null,null,null]];
-  const homeClimax=[[69,74,81,null],[79,null,77,74],[76,null,84,81],[79,76,null,72],
-    [74,79,86,null],[81,null,77,74],[76,79,null,73],[74,null,null,null]];
-  const selectHarmonies={
-    C:[36,55,64,71],
-    Am:[45,55,60,64],
-    F:[41,57,60,64],
-    G:[43,57,62,71]
+  const courseCues=["city","fields","ocean","glacier","stars","fortress","launch","dream","fracture"];
+  const transitions={
+    lostTime:"breach", errorReveal:"breach", fortressExit:"recovery",
+    fortressIntro:"reveal", coreFall:"collapse"
   };
-  const selectChords=["C","Am","F","G","C","G","Am","F",
-    "C","Am","F","G","C","F","G","C"].map(name=>selectHarmonies[name]);
-  const selectTheme=[[null,76,79,null],[81,null,76,72],[null,77,76,72],[74,null,71,null],
-    [76,null,72,67],[null,71,74,null],[76,72,69,null],[72,null,69,null],
-    [null,76,79,81],[84,null,83,79],[81,77,null,76],[74,null,71,null],
-    [76,null,79,72],[81,null,77,76],[74,71,null,67],[72,null,null,null]];
-  const hall=new Set(["home","story","launch","stars","recovery","fortress","collapse","ending"]);
-  const cues={
-    home:{bpm:66,chords:homeChords,voice:"keys",lead:.087,pulse:"sparse"},
-    select:{bpm:62,chords:selectChords,voice:"keys",lead:.080,pulse:"sparse",hold:2.5},
-    story:{bpm:66,chords:darkChords,voice:"sine",lead:.041,pulse:"sparse"},
-    city:{bpm:114,chords:openChords,voice:"triangle",lead:.055,pulse:"drive"},
-    fields:{bpm:96,chords:resolvedChords,voice:"sine",lead:.068,pulse:"gentle"},
-    ocean:{bpm:74,chords:openChords,voice:"sine",lead:.057,pulse:"sparse"},
-    glacier:{bpm:92,chords:openChords,voice:"sine",lead:.059,pulse:"gentle",octave:12},
-    launch:{bpm:128,chords:openChords,voice:"triangle",lead:.062,pulse:"drive"},
-    stars:{bpm:108,chords:resolvedChords,voice:"triangle",lead:.060,pulse:"drive"},
-    fracture:{bpm:122,chords:darkChords,voice:"triangle",lead:.034,pulse:"drive"},
-    recovery:{bpm:78,chords:resolvedChords,voice:"sine",lead:.065,pulse:"sparse"},
-    fortress:{bpm:138,chords:openChords,voice:"triangle",lead:.075,pulse:"drive"},
-    collapse:{bpm:64,chords:darkChords,voice:"sine",lead:.052,pulse:"sparse"},
-    dream:{bpm:71,chords:resolvedChords,voice:"sine",lead:.064,pulse:"sparse"},
-    ending:{bpm:76,chords:resolvedChords,voice:"sine",lead:.079,pulse:"gentle"},
-    shanghai:{bpm:124,chords:openChords,lead:.065,pulse:"drive"},
-    beijing:{bpm:98,chords:resolvedChords,lead:.075,pulse:"gentle"}
-  };
-  // Drum hits are placed on the eight eighth-note positions of a bar.
-  const drums={
-    electronic:{kick:[0,3,4,6],snare:[2,6],hat:[1,3,5,7],body:[100,45,.24,.24]},
-    launch:{kick:[0,2,4,6],snare:[2,6],hat:[1,3,5,7],body:[118,42,.30,.26]},
-    taiko:{kick:[0,3,4,7],snare:[4],hat:[],body:[108,42,.41,.29]},
-    fracture:{kick:[0,3,5],snare:[3,7],hat:[1,6],body:[82,35,.28,.21]},
-    club:{kick:[0,2,4,6],snare:[2,6],hat:[1,3,5,7],body:[122,48,.23,.27]},
-    ceremonial:{kick:[0,4],snare:[6],hat:[],body:[91,48,.39,.24]}
-  };
-  const arrangements={
-    home:{theme:homeTheme,climaxTheme:homeClimax},
-    select:{theme:selectTheme},
-    city:{voice:"triangle",drums:"electronic",theme:[[76,null,79,72],[74,72,null,69],[76,79,81,null],[79,null,74,71]]},
-    fields:{voice:"pluck",theme:[[72,76,79,null],[74,71,67,null],[69,72,76,72],[77,76,69,null]]},
-    ocean:{voice:"sine",theme:[[null,64,null,71],[null,null,69,null],[67,null,null,72],[null,74,null,67]]},
-    glacier:{voice:"glass",theme:[[72,null,76,71],[69,null,76,null],[79,76,null,71],[74,null,69,null]]},
-    stars:{voice:"choir",theme:[[67,null,72,76],[74,null,79,null],[76,79,84,null],[81,null,77,null]]},
-    launch:{voice:"horns",drums:"launch",theme:[[69,72,76,72],[77,76,72,null],[79,76,84,79],[83,79,74,null]]},
-    fortress:{voice:"horns",drums:"taiko",theme:[[69,72,76,81],[77,null,84,81],[79,84,88,86],[83,79,86,null]]},
-    dream:{voice:"keys",theme:[[76,null,72,null],[74,null,71,null],[72,76,null,null],[69,null,65,null]]},
-    fracture:{voice:"triangle",drums:"fracture",theme:[[69,null,70,76],[73,70,null,65],[66,null,72,68],[65,62,null,68]]},
-    shanghai:{voice:"glass",drums:"club",theme:[[76,71,72,76],[79,76,72,null],[76,79,84,83],[81,79,74,null]]},
-    beijing:{voice:"pluck",drums:"ceremonial",theme:[[67,72,74,76],[79,76,74,null],[72,74,76,79],[81,79,76,72]]}
-  };
-  const courseCues=["city","fields","ocean","glacier","stars","fortress","launch","dream","fracture","shanghai","beijing"];
-
-  function playScoreDrums(pattern,pulse,at,intensity) {
-    const delay=at-context.currentTime;
-    const [start,end,length,volume]=pattern.body;
-    if(pattern.kick.includes(pulse)) {
-      sweep(start,end,length,volume*intensity,"sine",musicBus,delay);
-    }
-    if(pattern.snare.includes(pulse)) {
-      burst(2480,570,.14,.099*intensity,"bandpass",musicBus,delay);
-      sweep(192,118,.10,.051*intensity,"triangle",musicBus,delay);
-    }
-    if(pattern.hat.includes(pulse)) {
-      burst(7800,3900,.054,.039*intensity,"highpass",musicBus,delay);
-    }
+  function updateMusic(id,volume=1,seconds=0,pace=1) {
+    scoreTime=seconds;
+    scorePace=pace;
+    if(activeCue===id && volume===musicVolume) return;
+    activeCue=id;
+    musicVolume=volume;
+    syncMusic();
   }
 
-  function musicNote(note,at,volume,duration,type="sine",attack=.025) {
-    const level=gain(musicBus);
-    const voice=oscillator(level,scoreVoices[type] ? "sine" : type,440*2**((note-69)/12));
-    if(scoreVoices[type]) voice.setPeriodicWave(scoreVoices[type]);
-    level.gain.setValueAtTime(.0001,at);
-    level.gain.exponentialRampToValueAtTime(volume,at+attack);
-    level.gain.exponentialRampToValueAtTime(volume*.54,at+duration*.47);
-    level.gain.exponentialRampToValueAtTime(.0001,at+duration);
-    voice.start(at);
-    voice.stop(at+duration);
-    voice.onended=()=>{voice.disconnect();level.disconnect();};
-  }
-
-  function updateMusic(id,volume=1) {
-    if(!context || context.state!=="running") return;
-    const now=context.currentTime;
-    if(activeCue!==id) {
-      if(musicBus) {
-        const previous=musicBus;
-        previous.gain.cancelScheduledValues(now);
-        set(previous.gain,0,.26);
-        setTimeout(()=>previous.disconnect(),1700);
-      }
-      activeCue=id;
-      musicBus=id ? gain(musicOutput) : null;
-      musicVolume=undefined;
-      musicStep=0;
-      nextBeat=now+.035;
-    }
-    if(!musicBus) return;
-    if(musicVolume!==volume) {
-      musicVolume=volume;
-      musicBus.gain.cancelScheduledValues(now);
-      set(musicBus.gain,1.32*volume,.28);
-    }
-    if(muted || document.hidden) {
-      nextBeat=now+.035;
-      return;
-    }
-    const cue=cues[id];
-    const arrangement=arrangements[id];
-    const drumPattern=drums[arrangement?.drums];
-    const beat=60/cue.bpm;
-    if(nextBeat<now) nextBeat=now+.02;
-    while(nextBeat<now+.12) {
-      const phraseBar=Math.floor(musicStep/8)%16;
-      const bar=phraseBar%8;
-      const pulse=musicStep%8;
-      const [bass,third,fifth,color]=cue.chords[phraseBar%cue.chords.length];
-      const driving=cue.pulse==="drive";
-      const sparse=cue.pulse==="sparse";
-      const orchestral=hall.has(id);
-      const rising=phraseBar>=4;
-      const climax=phraseBar>=8 && phraseBar<15;
-      const intensity=climax ? 1 : rising ? .74 : .50;
-      if(pulse===0) {
-        musicNote(bass-12,nextBeat,.105*intensity,beat*4.16,"sine",.15);
-        musicNote(third,nextBeat,.051*intensity,beat*4.15,"strings",beat*.58);
-        musicNote(color,nextBeat+.041,.041*intensity,beat*4.04,"strings",beat*.76);
-        if(orchestral) {
-          musicNote(fifth,nextBeat+.06,.038*intensity,beat*4.19,"choir",beat*.97);
-          musicNote(bass,nextBeat,.047*intensity,beat*4.12,"choir",beat*.71);
-        }
-        if(orchestral && (climax || phraseBar===0 && id==="fortress")) {
-          musicNote(bass,nextBeat,.075,beat*2.9,"horns",.11);
-          musicNote(fifth-12,nextBeat+.028,.048,beat*2.7,"horns",.16);
-        }
-      }
-      if(driving && (pulse===0 || pulse===3 || pulse===4 || pulse===6)) {
-        musicNote(bass-12,nextBeat,.139*intensity,beat*.52,"triangle",.012);
-      }
-      if(drumPattern) {
-        playScoreDrums(drumPattern,pulse,nextBeat,.40+.60*intensity);
-      } else if(orchestral && climax && pulse===0) {
-        sweep(96,39,.33,.16,"sine",musicBus,nextBeat-now);
-      }
-      if(orchestral && phraseBar===8 && pulse===0) {
-        burst(5700,670,1.65,.082,"highpass",musicBus,nextBeat-now);
-      }
-      if(!sparse || pulse===2 || pulse===6) {
-        const arpeggio=[fifth,color,third,fifth,color,fifth,third,color];
-        const accompaniment=driving && climax ? "strings" : "sine";
-        musicNote(arpeggio[pulse]+12,nextBeat,.039*intensity,beat*.91,accompaniment);
-      }
-      const highTheme=cue.chords===resolvedChords ? resolvedAscent : ascentMelody;
-      const phrase=climax ? arrangement?.climaxTheme ?? arrangement?.theme ?? highTheme :
-        arrangement?.theme ?? melody;
-      const lead=phrase[phraseBar%phrase.length][pulse/2];
-      if(lead!==null && lead!==undefined) {
-        const pitch=lead+(cue.octave ?? 0)+(climax && arrangement && !sparse && bar>=6 ? 12 : 0);
-        const leadVoice=arrangement?.voice ?? (orchestral && climax ? "horns" : cue.voice);
-        const hold=cue.hold ?? (leadVoice==="pluck" ? .88 : orchestral && climax ? 2.1 : 1.55);
-        musicNote(pitch,nextBeat,cue.lead*intensity,beat*hold,leadVoice,.065);
-        musicNote(pitch,nextBeat+beat*.68,cue.lead*.23*intensity,beat*1.5,"sine");
-        if(orchestral && climax) {
-          musicNote(pitch-12,nextBeat+.032,cue.lead*.59,beat*hold,"strings",.16);
-          musicNote(pitch,nextBeat+beat*1.37,cue.lead*.11,beat*1.5,"sine");
-        }
-      }
-      nextBeat+=beat/2;
-      musicStep++;
-    }
-  }
-
+  const fortressClock=()=>score?.fortressClock?.() ?? null;
   function update(course,next,run,state) {
     const racing=state==="race";
     const transition=run.transition?.kind;
     if(racing) {
-      const cutscene={lostTime:"fracture",errorReveal:"fracture",fortressExit:"recovery",
-        fortressIntro:"fortress",coreFall:"collapse"};
-      const cue=cutscene[transition] ?? (course.chapterTwo ? "story" : courseCues[course.index]);
-      const fading=["arrival","dive","racePortal"].includes(transition);
-      updateMusic(cue,fading ? .55 : run.countdown>0 ? .70 : 1);
+      const cue=transitions[transition] ?? (course.chapterTwo ? "story" : courseCues[course.index] ?? "city");
+      const fading=transition==="arrival" || transition==="dive" || transition==="racePortal";
+      if(cue==="fortress"){
+        // Preserve the actual playhead across pauses, including the countdown.
+        const seconds=fortressClock() ?? ((run.fortressScoreTime||0)+Math.max(0,run.elapsed-(run.fortressTimeAt||0)));
+        run.fortressScoreTime=seconds;
+        run.fortressTimeAt=run.elapsed;
+        updateMusic(cue,fading ? .44 : run.countdown>0 ? .65 : 1,seconds);
+      }
+      else if(cue==="fracture" && run.countdown>0) updateMusic("breach",.55);
+      else updateMusic(cue,fading ? .44 : run.countdown>0 ? .65 : 1,
+        transition ? run.transition.time : Math.max(0,run.elapsed),run.speedScale||1);
+    } else if(state==="pause"){
+      // Suspend the music bus while the playhead is stationary. Preserve pause-menu controls.
+      updateMusic(null,0);
     } else if(state!=="menu") {
-      updateMusic(state==="ending" ? "ending" : state==="errorFailure" ? "collapse" : activeCue ?? null,
-        state==="pause" ? .22 : 1);
+      updateMusic(state==="ending" ? "ending" : state==="errorFailure" ? "collapse" : activeCue,
+        1,state==="ending" ? (poemEnding?.elapsed||0) : 0);
     }
     if(!context || context.state!=="running") return;
     const now=context.currentTime;
@@ -487,35 +357,57 @@ const raceSound = (() => {
       run.transition?.kind==="dive" ? Math.min(1,run.transition.time/run.transition.duration) :
       run.transition?.wasDive ? 1 : 0;
     const submerged=gain=>1-underwater*gain;
-    const engineRunning=racing && !cinematic;
+    const engineRunning=racing && !cinematic && !document.hidden;
     const sampleTime=now-engine.previousTime;
     const acceleration=engineRunning && sampleTime>0 && sampleTime<.16
       ? (run.speed-engine.previousSpeed)/sampleTime : 0;
     engine.previousSpeed=run.speed;
     engine.previousTime=now;
-    const load=engineRunning && run.countdown<=0 && !run.airborne
-      ? Math.max(.12,Math.min(1,.57+acceleration/72)) : .12;
-    engine.load+=(load-engine.load)*.24;
+    const driving=engineRunning && run.countdown<=0 && !run.airborne;
+    const boost=run.quickTurbo?.remaining>0;
+    // Follow game state instead of a real-time timer, so pausing or exiting
+    // cuts the sustained jet even during the last second of a boost.
+    const spraying=boost && engineRunning && !run.transition && run.countdown<=0;
+    const jetGain=.148;
+    set(jet.level.gain,spraying ? jetGain*submerged(.60) : 0,spraying ? .072 : .032);
+    if(spraying) {
+      const pitch=1080+245*speed;
+      set(jet.sweep.frequency,pitch*(1+.09*Math.sin(now*14))*submerged(.52),.048);
+    }
+    const load=driving ? boost ? 1 : Math.max(.12,Math.min(1,.54+acceleration/64)) : .12;
+    engine.load+=(load-engine.load)*(1-Math.exp(-sampleTime*9));
 
-    const gearStart=[0,16,29,44,63,84];
-    const gearEnd=[16,29,44,63,84,119];
-    let gear=gearStart.length-1;
-    while(gear>0 && run.speed<gearStart[gear]) gear--;
-    const gearProgress=Math.max(0,Math.min(1,(run.speed-gearStart[gear])/(gearEnd[gear]-gearStart[gear])));
-    const rev=gear===0 ? 33+gearProgress*109 : 91+gearProgress*51;
-    const firingRate=rev+(run.drift ? 6 : 0);
-    set(engine.firing.frequency,firingRate,.10);
-    set(engine.rumble.frequency,firingRate*.5,.10);
-    set(engine.texture.sweep.frequency,110+firingRate*.82,.16);
-    set(engine.texture.level.gain,.016+engine.load*.039,.15);
-    set(engine.low.frequency,(175+rev*2.1+engine.load*135)*Math.max(.19,submerged(.68)),.17);
-    const mapGain=quiet ? .29 : index===7 ? .18 : 1;
-    const motorGain=(.019+.016*speed+.026*engine.load)*mapGain*submerged(.75);
-    set(engine.level.gain,engineRunning ? motorGain : 0,.22);
-    set(road.level.gain,racing && !run.airborne && !quiet ? speed*.16*Math.max(0,submerged(.64)) : 0);
-    set(tires.level.gain,racing && !cinematic && run.drift && !run.airborne ?
-      (.012+speed*.018)*(quiet ? .58 : 1)*Math.max(.01,submerged(.70)) : 0,.14);
-    set(tires.sweep.frequency,(360+speed*220)*Math.max(.28,submerged(.54)));
+    // Slightly stagger shift points to avoid rapid up/down shifts near a threshold.
+    let gear=engine.gear;
+    while(gear<gearEdges.length-2 && run.speed>=gearEdges[gear+1]) gear++;
+    while(gear>0 && run.speed<gearEdges[gear]-2) gear--;
+    if(gear!==engine.gear && driving && !boost) engine.shiftAt=now;
+    engine.gear=gear;
+    const shift=Math.max(0,1-(now-engine.shiftAt)/.14);
+    const progress=Math.max(0,Math.min(1,(run.speed-gearEdges[gear])/(gearEdges[gear+1]-gearEdges[gear])));
+    const rev=gear===0 ? 38+progress*123 : 104+progress*57;
+    const slip=driving && run.drift ? Math.min(1,Math.abs(Math.sin(run.heading-run.velocityHeading))*2.7) : 0;
+    const firingRate=rev+slip*12+engine.load*7+Math.sin(now*11)*.75;
+    set(engine.firing.frequency,firingRate,.068);
+    set(engine.rumble.frequency,firingRate*.5,.068);
+    set(engine.texture.sweep.frequency,150+firingRate*2.25,.09);
+    set(engine.texture.level.gain,.16+engine.load*.39,.10);
+    set(engine.low.frequency,(172+rev*2.65+engine.load*295)*submerged(.68),.11);
+    const mapGain=quiet ? .52 : index===7 ? .23 : 1;
+    const motorGain=(.052+.044*speed+.077*engine.load)*(1-shift*.36)*mapGain*submerged(.75);
+    set(engine.level.gain,engineRunning ? motorGain : 0,engineRunning ? .062 : .026);
+    const inFlight=engineRunning && run.airborne && run.flightPace && !run.transition;
+    const airSpeed=inFlight ? (.12+.08*speed)*submerged(.72) : 0;
+    set(road.sweep.frequency,inFlight ? 1260+Math.min(620,Math.max(0,-run.verticalSpeed*25)) : 760,.094);
+    set(road.level.gain,inFlight ? airSpeed : racing && !run.airborne && !quiet ? speed*.16*Math.max(0,submerged(.64)) : 0);
+
+    // Rubber hiss builds with speed, with a narrower squeal at high slip angles.
+    const skid=slip>0 ? (.17+.83*slip)*(.36+.64*speed)*(quiet ? .68 : 1)*submerged(.70) : 0;
+    const fade=skid ? .037 : driving ? .095 : .025;
+    set(tires.level.gain,.49*skid,fade);
+    set(tires.sweep.frequency,(440+speed*340+slip*190)*submerged(.54),.06);
+    set(tires.scrub.level.gain,.50*skid*slip,fade);
+    set(tires.scrub.sweep.frequency,(840+speed*285+slip*420+34*Math.sin(now*27))*submerged(.54),.035);
     if(!racing) { lastTick=-1; return; }
     const tick=Math.max(0,Math.ceil(run.countdown));
     if(tick!==lastTick && (tick>0 || lastTick>0)) play("count",tick);
@@ -536,13 +428,14 @@ const raceSound = (() => {
     try { localStorage.setItem("apex-dream-muted",String(muted)); } catch {}
     if(!muted) unlock();
     if(context) set(master.gain,muted ? 0 : .71);
+    syncMusic();
   };
   homeControl.onclick=control.onclick;
   if(!Audio) control.hidden=homeControl.hidden=true;
   // A user gesture may be required before the browser will let Web Audio play.
-  document.addEventListener("visibilitychange",()=>{
-    if(document.hidden) updateMusic(null);
-  });
+  if(Audio && !muted)unlock();
+  syncMusic();
+  document.addEventListener("visibilitychange",syncMusic);
   document.addEventListener("pointerdown",unlock);
   document.addEventListener("keydown",unlock);
   document.addEventListener("click",event=>{
@@ -558,5 +451,10 @@ const raceSound = (() => {
       sweep(1260,1410,.09,.036,"sine",master,.024);
     }
   },true);
-  return {unlock,update,updateMusic,play};
+  document.addEventListener("visibilitychange",()=>{
+    // A hidden tab stops rendering before the paused mix can run.
+    if(!document.hidden || !engine) return;
+    for(const bus of [engine,tires,tires.scrub,road,jet]) set(bus.level.gain,0,.025);
+  });
+  return {setMusicVolume,setEngineVolume,setDriftVolume,unlock,update,updateMusic,play,setMenuMusic,fortressClock};
 })();
