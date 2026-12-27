@@ -424,7 +424,7 @@ const raceSound = (() => {
     const dreamGain=state==="victory" ? Math.max(0,((run.victoryTime ?? 3)-1.55)/1.45) :
       Math.min(1,run.elapsed/1.1);
     const dreamPlaying=inDream && !outgoing && !leaving && run.countdown<=0 && (racing || state==="victory" && dreamGain>0);
-    const custom=window.dreamMusic?.update(dreamPlaying,muted,inDream,(run.memory?.rate ?? 1)*run.speedScale,dreamGain*musicLevel);
+    const custom=window.dreamMusic?.update(dreamPlaying,muted,inDream,dreamGain*musicLevel);
     if(!context || context.state!=="running") return;
     const now=context.currentTime;
     if(now-lastUpdate<.032) return;

@@ -292,7 +292,6 @@ html[lang=en] #hud #track {letter-spacing:.015em}
 #mobile-controls button {background:linear-gradient(140deg,#233f62c9,#110f2dc2);border:1px solid #d4edffa6;color:#fff5e5;box-shadow:inset 0 1px 6px #d0ecff26,0 4px 10px #050a2382}
 #mobile-controls .mobile-drift {background:linear-gradient(135deg,#744472d6,#38467ee6);border-color:#ffdfba}
 #mobile-controls button:is(:active,.pressed) {background:#497da5ec;border-color:white;box-shadow:0 0 13px #a6d7ffc4}
-#ending #ending-title {font-family:var(--as-type);color:#fff3d8;letter-spacing:.09em}
 @media(max-width:950px),(max-height:520px) {
   #versus-menu .versus-options .card::after {opacity:.36;right:2%}
   #menu #tracks.mainline-route .card {min-height:140px;flex-basis:208px}

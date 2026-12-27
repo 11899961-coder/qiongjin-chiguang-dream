@@ -855,7 +855,6 @@ const raceLocale=(()=>{
   "未获传感器权限，可用触屏方向键": "Sensor access denied. Use touch steering.",
   "请握稳手机等待校准": "Hold your phone still to calibrate.",
   "无法读取传感器，可用触屏方向键": "Sensor unavailable. Use touch steering.",
-  "致你": "To you",
   "创建房间，或输入朋友发来的六位房间号。": "Create a room or enter your friend’s six-digit code.",
   "请先填写房间服务的 HTTPS 地址。": "Enter the HTTPS room server address first.",
   "请输入双方都能访问的 HTTPS 房间服务地址。": "Enter an HTTPS server address both players can reach.",

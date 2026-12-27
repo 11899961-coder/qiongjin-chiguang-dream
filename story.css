@@ -229,19 +229,6 @@
   text-wrap:balance;
 }
 #ending-poem:lang(zh) {font-family:var(--film-cn);letter-spacing:.105em;line-height:2.04}
-#ending-title {
-  font:400 clamp(54px,10vw,160px) var(--film-type);
-  letter-spacing:.18em;
-  color:#fff7e9;
-  text-shadow:0 0 .31em #b0d0ffa6;
-  animation:film-dedication 3s both;
-}
-#ending-title:lang(zh) {font-family:var(--film-cn)}
-@keyframes film-dedication {
-  0% {opacity:0;transform:scale(.965)}
-  33%,73% {opacity:1}
-  100% {opacity:0;transform:scale(1.036)}
-}
 @keyframes radio-voice {
   0%,36%,100% {transform:scaleY(.54)}
   14%,67% {transform:scaleY(1)}
@@ -298,7 +285,7 @@ body.mobile-drive #hud.story-cockpit #stage-dialogue {
   }
 }
 @media(prefers-reduced-motion:reduce) {
-  #story .story-reel,#story-hint::after,#error-failure-hint::after,#ending-title,
+  #story .story-reel,#story-hint::after,#error-failure-hint::after,
   #hud.story-cockpit #stage-dialogue:is(.philia,.partner) #stage-dialogue-speaker::before {animation:none}
 }
 

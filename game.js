@@ -229,8 +229,7 @@ function setupRoadEvents(course){
   const practice=index===0 && length===6500,duel=index===0 && length===5000;
   const opening=practice?300:duel?146:140;
   const tail=practice?320:duel?180:course.chapterTwo?180:index===5?832:708;
-  // During the dream, the memory reel takes over after 82/195 of the
-  // drive. The rift exits on its music cue. Place all events before either.
+  // Keep road events ahead of the dream reel and the rift music cue.
   const storyLimit=index===7?Math.floor(length*.413):index===8?Math.floor(length*.765):Infinity;
   const endLimit=Math.min(storyLimit,length-tail,(course.ascentStart??Infinity)-36,
     (course.cloudClimb??Infinity)-(index===4&&length>12000?760:108));
@@ -845,7 +844,6 @@ function mainlineTrack(index,useShort) {
 const memoryTracks=tracks.slice();
 memoryTracks[0]=makeTrack({...themes[0],route:[485,1,440,-1,480,1,510,-2,735]},0,8350,true);
 for(const index of [1,2,3,5,6,7]) memoryTracks[index]=makeTrack(themes[index],index,index===2 ? 7350 : undefined,true);
-const memoryCareerOrder=[0,1,2,3,6,4,5,7];
 const careerOrder=[0,1,2,3,6,4,errorWorld,5,7];
 const selectableMaps=careerOrder.filter(index=>index!==errorWorld && index!==7);
 const transitionRange=620;
@@ -862,7 +860,7 @@ const arrivals=[
 ];
 function nextTrack(course) {
   if(course.chapterTwo) return chapterTwo.next(course);
-  const order=run?.memory ? memoryCareerOrder : careerOrder;
+  const order=careerOrder;
   const index=order[(order.indexOf(course.index)+1)%order.length];
   const shortRoute=course.index===errorWorld ? state==="menu" ? shortMainline : run?.shortMainline : course.short;
   return run?.memory ? memoryTracks[index] : mainlineTrack(index,shortRoute);
@@ -3067,12 +3065,17 @@ function advanceTransition(dt) {
   if(progress>=1) finish();
 }
 
-const dreamFinishTime=195/vehicleSpeedFactor;
-const memoryMusicTime=82/vehicleSpeedFactor;
+// Reel time is measured in soundtrack seconds, independent of driving speed.
+const dreamFinishTime=188.777;
+const memoryMusicTime=84;
+function dreamDuration() {
+  const length=window.dreamMusic?.duration?.();
+  return Number.isFinite(length) && length>memoryMusicTime+3 ? length : dreamFinishTime;
+}
 
 function cruiseStep(dt) {
   if(!run.cruise) {
-    const duration=Math.max(1, dreamFinishTime/run.speedScale-(run.elapsed-dt));
+    const duration=Math.max(1, dreamDuration()-(run.elapsed-dt));
     const ramp=Math.min(2/run.speedScale,duration/3);
     const remaining=track.length-run.s;
     const initial=Math.min(run.speed,remaining/duration);
@@ -5603,51 +5606,52 @@ const memoryRoutes=[
   [3,660,1500],
   [6,memoryTracks[6].ascentStart+90,memoryTracks[6].ascentStart+1040],
   [4,tracks[4].cloudClimb-700,tracks[4].cloudClimb+130],
+  [errorWorld,memoryTracks[errorWorld].length-1150,memoryTracks[errorWorld].length-340],
   [5,memoryTracks[5].halls[0].start-125,memoryTracks[5].halls[0].start+710]
 ];
-const memoryDuration=dreamFinishTime-memoryMusicTime;
-const memoryReturnDuration=2/vehicleSpeedFactor;
-const memoryClipDuration=(memoryDuration-memoryReturnDuration)/memoryRoutes.length;
+const memoryReturnDuration=3;
 const smoothMemory=value=>{
   const t=clamp(value,0,1);
   return t*t*(3-2*t);
 };
 
 function advanceMemory(dt) {
-  const music=window.dreamMusic;
-  const position=music?.position() ?? null;
+  // drive() advances elapsed until the first cut. After that the reel owns the clock.
+  const playhead=window.dreamMusic?.position?.();
+  const playback=playhead ?? (run.elapsed+(run.memory ? dt : 0));
   if(!run.memory) {
-    const playback=position ?? run.elapsed*run.speedScale;
-    if(playback>=memoryMusicTime-3) warmPanorama(memoryTracks[memoryRoutes[0][0]]);
-    if(playback<memoryMusicTime) return;
-    const duration=music?.duration?.();
-    const rate=duration>memoryMusicTime ? (duration-memoryMusicTime)/memoryDuration : 1;
-    run.memory={elapsed:0,rate,usesRecording:duration>memoryMusicTime,start:run.s};
+    if(playback<memoryMusicTime) {
+      if(playback>=memoryMusicTime-3 && !run.reelReady) {
+        warmPanorama(memoryTracks[0]);
+        run.reelReady=true;
+      }
+      return;
+    }
+    const duration=dreamDuration()-memoryMusicTime;
+    const clipDuration=(duration-memoryReturnDuration)/memoryRoutes.length;
+    run.memory={elapsed:0,duration,clipDuration,start:run.s,warmed:-1};
     if(run.quickTurbo) run.quickTurbo.remaining=0;
-    run.memoryCue=0;
     keys.clear();
   }
 
   const memory=run.memory;
-  const synced=memory.usesRecording && position!==null;
-  memory.elapsed=clamp(
-    synced ? Math.max(memory.elapsed,(position-memoryMusicTime)/memory.rate) : memory.elapsed+dt*run.speedScale,
-    0,memoryDuration
-  );
-  run.elapsed=(memoryMusicTime+memory.elapsed)/run.speedScale;
-  const clip=Math.floor(memory.elapsed/memoryClipDuration);
-  if(clip<memoryRoutes.length && (clip+1)*memoryClipDuration-memory.elapsed<3) {
-    warmPanorama(memoryTracks[memoryRoutes[clip+1]?.[0] ?? 7]);
+  const {duration,clipDuration}=memory;
+  memory.elapsed=clamp(playback-memoryMusicTime,memory.elapsed,duration);
+  run.elapsed=memoryMusicTime+memory.elapsed;
+  const clip=Math.floor(memory.elapsed/clipDuration);
+  if(clip<memoryRoutes.length && memory.warmed!==clip && (clip+1)*clipDuration-memory.elapsed<3) {
+    warmPanorama(memoryTracks[careerOrder[clip+1]]);
+    memory.warmed=clip;
   }
   run.memoryCue=Math.min(3.6,memory.elapsed);
-  run.s=mix(memory.start,track.length,memory.elapsed/memoryDuration);
-  if(memory.elapsed>=memoryDuration-1e-5) finishMemory();
+  run.s=mix(memory.start,track.length,memory.elapsed/duration);
+  if(memory.elapsed>=duration-1e-5) finishMemory();
 }
 
 function finishMemory(skipped=false) {
   if(state!=="race" || track.index!==7 || !run.memory) return;
   if(skipped) run.skippedMemory=true;
-  else run.elapsed=dreamFinishTime/run.speedScale;
+  else run.elapsed=memoryMusicTime+run.memory.duration;
   run.memory=null;
   run.memoryCue=null;
   run.s=track.length;
@@ -5662,13 +5666,13 @@ el("memory-skip").onclick=()=>finishMemory(true);
 
 function memoryView() {
   const memory=run.memory;
-  const elapsed=memory.elapsed;
-  const index=Math.floor(elapsed/memoryClipDuration);
+  const {elapsed,clipDuration}=memory;
+  const index=Math.floor(elapsed/clipDuration);
   const route=memoryRoutes[index];
-  const progress=route ? elapsed/memoryClipDuration-index :
-    clamp((elapsed-memoryClipDuration*memoryRoutes.length)/memoryReturnDuration,0,1);
+  const progress=route ? elapsed/clipDuration-index :
+    clamp((elapsed-clipDuration*memoryRoutes.length)/memoryReturnDuration,0,1);
   const course=memoryTracks[route?.[0] ?? 7];
-  const start=route ? route[1] : course.length-100;
+  const start=route ? route[1] : course.length-165;
   const end=route ? route[2] : course.length;
   const s=mix(start,end,progress);
   const sample=Math.floor(s);
@@ -5676,11 +5680,14 @@ function memoryView() {
   const next=course.points[sample+1];
   const slope=Math.atan2(next.y-road.y,1);
   const heading=mix(road.h,next.h,s-sample);
-  const speed=(end-start)*run.speedScale/(route ? memoryClipDuration : memoryReturnDuration);
-  const entry=smoothMemory(1-progress*(route ? 17 : 3.5));
-  const exit=route ? smoothMemory((progress-.94)/.06) : 0;
-  return {course,s,speed,veil:Math.max(entry,exit),pose:{
-    ...run,rival:null,s,speed,lateral:0,height:mix(road.y,next.y,s-sample),heading,velocityHeading:heading,
+  const shot=route ? clipDuration : memoryReturnDuration;
+  const speed=(end-start)/shot;
+  const entry=smoothMemory(1-progress*shot/.68);
+  const exit=route ? smoothMemory(1-(1-progress)*shot/.52) : 0;
+  const fade=route ? 0 : smoothMemory((progress-.76)/.24);
+  return {course,s,speed,veil:Math.max(entry,exit),fade,pose:{
+    ...run,rival:null,memoryProgress:progress,pathFork:null,pathSide:0,forkSide:0,
+    s,speed,lateral:0,height:mix(road.y,next.y,s-sample),heading,velocityHeading:heading,
     cameraHeading:heading,pitch:slope,
     previous:null,transition:null,airborne:false,impact:0,steering:0,
     drift:false,driftBlend:0,curbSide:0
@@ -5701,14 +5708,27 @@ function drawMemoryView() {
   }
 
   if(view.veil>0) {
-    const portal=ctx.createRadialGradient(width*.5,height*.48,0,width*.5,height*.48,width*.65);
-    portal.addColorStop(0,"#f5e7ff");
-    portal.addColorStop(.5,"#bdb4f4");
-    portal.addColorStop(1,"#4d4979");
-    ctx.globalAlpha=view.veil;
+    // A dark iris hides the cut. Leave the car visible until the last instant.
+    const t=view.veil,x=width*.5,y=height*.48;
+    const portal=ctx.createRadialGradient(x,y,0,x,y,Math.hypot(width,height)*.54);
+    portal.addColorStop(0,"#111932");
+    portal.addColorStop(.56,"#383463");
+    portal.addColorStop(1,"#070b20");
+    ctx.save();
+    ctx.globalAlpha=t;
     ctx.fillStyle=portal;
     ctx.fillRect(0,0,width,height);
-    ctx.globalAlpha=1;
+    ctx.restore();
+    cinema.flare(x,y,height*.52,.68*t,"#bbdfff");
+    const r=height*(rainMotion?.matches ? .35 : .62-.37*t);
+    cinema.dial(x,y,r,run.memory.elapsed*.16,.75*t,"#ffe2b3");
+  }
+  if(view.fade>0) {
+    ctx.save();
+    ctx.globalAlpha=view.fade;
+    ctx.fillStyle="#02030a";
+    ctx.fillRect(0,0,width,height);
+    ctx.restore();
   }
 }
 
@@ -9750,7 +9770,7 @@ function renderCourse(start,end) {
 
 function arrivalDetails() {
   if(track.chapterTwo) return;
-  const order=run?.memory ? memoryCareerOrder : careerOrder;
+  const order=careerOrder;
   const source=order[(order.indexOf(track.index)-1+order.length)%order.length];
   const color=arrivals[source].light;
   const frame=["#6f8195","#3b4962","#485772","#607086","#a2b3c4"];
@@ -10791,6 +10811,7 @@ function drawPanorama(heading,opacity=1,course=track,position=camera,brush=ctx) 
 
 
 function errorProgress() {
+  if(run.memory) return mix(.09,.49,run.memoryProgress ?? 0);
   const music=run.competition ? null : sound?.errorClock?.();
   return clamp((music?.position ?? run.elapsed)/(music?.duration ?? errorMusicDuration),0,1);
 }
@@ -11026,14 +11047,19 @@ function drawErrorEffects() {
 let driftVisualRun, driftVisualTrack, driftVisualTime;
 let driftSamples=[];
 
-const fortressCueTime=60.205;
+// First sustained downbeat of this edition's recording. Use the earlier
+// accent when a fast short course would finish before the main crescendo.
+const fortressCueTime=36.04;
+const fortressEarlyCue=15.34;
 // The audio playhead starts the shot, then the simulation clock animates
 // it smoothly through media timer quantisation. Never retrigger on a loop.
 function fortressCueAge(){
-  if(run.countdown>0)return -1;
+  // A memory pose is recreated each frame. Never arm a live race cue on it.
+  if(run.memory || run.countdown>0)return -1;
   if(run.fortressBeatAt==null){
     if(state!=="race")return -1;
-    const offset=(sound?.fortressClock?.() ?? (run.elapsed+(run.fortressPreroll||0)))-fortressCueTime;
+    const cue=track.short && run.speedScale>=3 ? fortressEarlyCue : fortressCueTime;
+    const offset=(sound?.fortressClock?.() ?? (run.elapsed+(run.fortressPreroll||0)))-cue;
     if(offset<0)return -1;
     run.fortressBeatAt=run.elapsed-Math.min(offset,.08);
   }
@@ -11071,12 +11097,21 @@ function drawFortressCue(age) {
       ctx.fillRect(0,0,width,height);
     }
   }
-  const opacity=.86*smoothMemory(age/.6)*(1-smoothMemory((age-4.35)/1.65));
-  const size=Math.min(width*.093,height*.095,104);
-  const y=height*.34;
-  const tint=ctx.createLinearGradient(width*.25,0,width*.75,0);
-  tint.addColorStop(0,"#bce7ff");
-  tint.addColorStop(1,"#d6b9ff");
+  const reveal=smoothMemory(age/.85);
+  const fade=1-smoothMemory((age-4.35)/1.65);
+  const opacity=.96*reveal*fade;
+  const still=rainMotion?.matches;
+  const size=Math.min(width*.083,height*.089,100);
+  const y=height*(.307+(still ? 0 : .025*(1-reveal)));
+  const x=width*.5;
+  const radius=Math.min(width*.39,height*.43)*(still ? 1 : .88+.12*reveal);
+  cinema.dial(x,height*.49,radius,.07*age,.48*opacity,"#ffe3ae");
+  cinema.flare(x,y-size*.76,size*2.45,opacity*.49,"#ffdb9d");
+  const tint=ctx.createLinearGradient(0,y-size*.6,0,y+size*1.66);
+  tint.addColorStop(0,"#f2fbff");
+  tint.addColorStop(.45,"#aaddff");
+  tint.addColorStop(.79,"#d7c2ff");
+  tint.addColorStop(1,"#fff0cd");
   ctx.globalAlpha=opacity;
   ctx.fillStyle=tint;
   ctx.font='600 '+size+'px Georgia, serif';
@@ -11085,7 +11120,8 @@ function drawFortressCue(age) {
   ctx.shadowColor="#29234f";
   ctx.shadowBlur=12;
   ctx.fillText("Seeking this true realm —",width*.5,y,width*.90);
-  ctx.fillText("here is my home.",width*.5,y+size*1.07,width*.90);
+  ctx.globalAlpha=.96*fade*smoothMemory((age-.26)/.85);
+  ctx.fillText("here is my home.",x,y+size*1.07,width*.90);
   ctx.restore();
 }
 
@@ -13266,6 +13302,7 @@ function drawMemoryClock() {
   const radius=Math.min(width,height)*.31;
   const x=width*.5,y=height*.47;
   const alpha=.53*Math.sin(Math.PI*pulse/.85);
+  cinema.dial(x,y,radius*1.1,-run.memoryCue*.49,alpha,"#ffeac7");
   ctx.save();
   ctx.globalAlpha=alpha;
   ctx.strokeStyle=["#c3dcff","#fff3dc","#e8c8ff"][index];
@@ -13390,10 +13427,8 @@ function beginPoemEnding() {
   const poem=el("ending-poem");
   poem.textContent=chineseStory ? chineseEndingPoem : endingPoem;
   poem.lang=chineseStory ? "zh-CN" : "en";
-  el("ending-title").lang=poem.lang;
-  el("ending-title").textContent=chineseStory ? "致你" : "to you";
+  poem.hidden=false;
   poem.style.transform="translateY(100vh)";
-  el("ending-title").hidden=true;
   el("ending").hidden=false;
   el("hud").hidden=true;
 }
@@ -13411,8 +13446,7 @@ function advancePoemEnding(dt) {
   poem.hidden=progress>=1;
   if(progress>=1) {
     ending.blackTime=ending.blackTime===undefined ? 0 : ending.blackTime+dt;
-    el("ending-title").hidden=ending.blackTime<2;
-    if(ending.blackTime>=5) finishPoemEnding();
+    if(ending.blackTime>=2) finishPoemEnding();
   }
 }
 

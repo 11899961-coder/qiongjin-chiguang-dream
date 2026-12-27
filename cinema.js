@@ -98,11 +98,47 @@ const cinema=(()=>{
     focal=Math.min(height*(.96-.09*release),width*.76);
     sky(h,t,true);
   }
+  // The same broken dial marks the first shockwave, the fortress and the reel.
+  // Batch the glints into one stroke. There are no persistent particle buffers.
+  function dial(x,y,r,turn,power,color){
+    if(power<.005 || r<1)return;
+    ctx.save();
+    ctx.translate(x,y);
+    if(!quiet?.matches)ctx.rotate(turn);
+    ctx.strokeStyle=color;
+    ctx.lineWidth=Math.max(.9,height*.00145);
+    ctx.globalAlpha=power*.64;
+    ctx.beginPath();
+    for(let i=0;i<8;i++){
+      const a=tau*i/8;
+      ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+      ctx.arc(0,0,r,a,a+.57);
+      const b=a+.31;
+      ctx.moveTo(Math.cos(b)*r*1.048,Math.sin(b)*r*1.048);
+      ctx.arc(0,0,r*1.048,b,b+.34);
+    }
+    ctx.stroke();
+    ctx.globalAlpha=power;
+    ctx.beginPath();
+    for(let i=0;i<64;i++){
+      const a=tau*i/64,dx=Math.cos(a),dy=Math.sin(a);
+      const reach=i%8===0 ? 1.165 : i%4===0 ? 1.09 : 1.026;
+      ctx.moveTo(dx*r*1.008,dy*r*1.008);
+      ctx.lineTo(dx*r*reach,dy*r*reach);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
   function openingFinish(t,center){
     const pos=view(center);
     const p=t-3;
     if(pos.z>0 && p>-.86){
       const x=width*.5+focal*pos.x/pos.z,y=height*.55-focal*(pos.y+26)/pos.z;
+      if(p<1.8){
+        const focus=ease((p+.86)/.86), burst=ease(p/1.8);
+        const radius=height*(.36-.18*focus+(quiet?.matches ? 0 : .75*burst));
+        dial(x,y,radius,p*.33,focus*(1-burst)*.83,"#ffedc2");
+      }
       flare(x,y,height*(p<0?.26:.88),p<0?.49*ease((p+.86)/.86):Math.exp(-2.3*p),"#96ceff");
     }
     gate(.96*ease(t/.4));
@@ -144,5 +180,5 @@ const cinema=(()=>{
     ctx.restore();
     if(restored)flare(width*.5,height*.52,height*1.3,ease((t-5.62)/.62),"#acfaff");
   }
-  return {opening,openingFinish,aerial,link,gate};
+  return {opening,openingFinish,aerial,link,gate,dial,flare};
 })();
