@@ -12139,47 +12139,392 @@ const fortressRadio={
   ]
 };
 
+// Long and short routes each have an original set of radio exchanges.
+const radioAdditions={
+  "0": {
+    "short": [
+      [
+        "终端上还留着今天的公交时刻，一站都没划掉。",
+        "等街上能重新走路了，也许真会有人在站牌下等车。"
+      ],
+      [
+        "有盏灯每隔三秒就亮一次。我用它给你核对方位。",
+        "看见了。过了这道弯，我再回你。"
+      ]
+    ],
+    "long": [
+      [
+        "我调出了旧城图。你脚下这条路，以前每天第一班电车五点半出发。",
+        "我记得电车拐弯的声音。以前嫌它吵，现在倒想再听一次。"
+      ],
+      [
+        "还有一块药房的招牌在亮。我把它当作坐标，给你重算了一遍出口呀。",
+        "收到。看见亮着的灯，我总会下意识想，后面会不会还有人。"
+      ],
+      [
+        "档案里说，停电前最后一批居民从西口出城。名单上有个孩子没登记名字。",
+        "我们会把这条路重新打开。等他们回来，再慢慢问名字。"
+      ],
+      [
+        "我在路况图里叠了一层旧街景。有些路口我认得，路边的店已经全变了。",
+        "我沿着能看清的路走。你先把旧城图收好，回去还有用。"
+      ],
+      [
+        "我把这些还亮着的灯记下来了。等网络恢复，别人也能顺着它们找回家。",
+        "好。我们先把消息带出城区，给他们留一个能走的出口。"
+      ]
+    ]
+  },
+  "1": {
+    "short": [
+      [
+        "老风车的轴承声和地图上的风速对得上。我给你听着呀。",
+        "好，我看叶片的影子就知道风从哪边来。"
+      ],
+      [
+        "谷仓的外墙还挂着去年的收成记录，日期停在了八月。",
+        "等我们回来，把今年漏掉的那一页补上。"
+      ]
+    ],
+    "long": [
+      [
+        "录音里有风轮和水渠的声音。我刚才差点忘了，原野过去是什么样。",
+        "我听见车窗外还有水声。这里比仪表上那几条线更像一个活着的地方。"
+      ],
+      [
+        "我查到风车下埋的旧线缆了。附近的农舍以前都从这里分电。",
+        "希望修得好。天黑之后，这片原野也该有灯呀。"
+      ],
+      [
+        "风向又变了。等叶片的影子扫过去，下一道横风可能会弱一些。",
+        "我会等车身安定下来。再快，也得让轮胎抓得住地。"
+      ],
+      [
+        "地图边缘有一行手写字，说这里秋天可以看见整条银河。",
+        "等极光退了，我们挑个无云的晚上回来。"
+      ],
+      [
+        "农舍那条线还有微弱的电流。我把坐标存下了，以后修路能用。",
+        "好。这趟一路记下来的地方，到时候一个个回来看看。"
+      ]
+    ]
+  },
+  "2": {
+    "short": [
+      [
+        "我听见有水敲着岩壁。那回声跟着你走，信号也比刚才稳了。",
+        "那我就沿着回声往前。你要是听不清，等我出弯再叫我。"
+      ],
+      [
+        "这里的应急浮标还有编号。我把能辨认的几个记下来啦。",
+        "留在地图上吧。有人想找回旧航道时会用得上。"
+      ]
+    ],
+    "long": [
+      [
+        "声呐传回了一排旧浮标的回波。我找到它们在海图上的编号了。",
+        "原来这也是条航道。以前从这里经过的人，仰头只看得见水。"
+      ],
+      [
+        "岩壁有一条黑线。我比对了旧海图，那应该是海水退走前的水位。",
+        "这么高……难怪我从下面看过去，总觉得两侧还压着一整片海。"
+      ],
+      [
+        "你经过转弯处时，通讯里突然响了一下，和海图上的自检信号很像。",
+        "也许还有设备在值守。等我过去，你把位置记下来。"
+      ],
+      [
+        "旧航标原来是沿海居民自己换的。每一次换灯，海图边上都有一笔。",
+        "这些人一定认得每一处回声。可惜没法请他们给我指条路。"
+      ],
+      [
+        "前面的回音变短了。我听见开阔处的风了，快要出去了呀。",
+        "收到。等上面重新能看见天，我给你报平安。"
+      ]
+    ]
+  },
+  "3": {
+    "short": [
+      [
+        "传回来的轮速有点散。我替你盯着数值，你看冰缝就好。",
+        "好，方向保持小一点。等轮胎抓稳，下一段再提速。"
+      ],
+      [
+        "远处那道浅色是自然光。隔着这种天色，还分得出来呀。",
+        "嗯。等我们把天还给大地，这里的冰也会照出原来的颜色。"
+      ]
+    ],
+    "long": [
+      [
+        "我找到这片冰川的旧观测记录。每年开春，有人从山口走到这里读标尺。",
+        "他们一定记得哪处冰先融，哪处能平安走过去。"
+      ],
+      [
+        "你的车灯扫过冰壁时，我这边看见一道暖色。原先的阳光也会这样折进来吗？",
+        "会吧。等天亮了，我们就不用靠车灯来认这些颜色了。"
+      ],
+      [
+        "山口的旧温度计还在回传。零下多少度都记得很清楚，日期却停在同一天。",
+        "把它留下。等所有记录能对上时间，也许有人会来取回这些年。"
+      ],
+      [
+        "你往前的时候，右边冰上还有一道弧线。像是以前有人拉着雪橇走过。",
+        "我看见了。跟我的轮印一样，下场雪就会盖住。"
+      ],
+      [
+        "我把前面那段路的冷风标记出来了。绕过背风的冰壁，通讯会清楚一些。",
+        "好，等没风的时候，你就能听见我了。"
+      ]
+    ]
+  },
+  "4": {
+    "short": [
+      [
+        "有几扇窗内侧亮着小灯。我调高了远端增益，有人在用手电报平安。",
+        "替我把回信发出去。告诉他们，有人正在去穹顶的路上。"
+      ],
+      [
+        "离开塔群以后，我会切到离线地图。万一网络变差，仍然能给你报方向。",
+        "好。你报方位，我看路，我们一起出城。"
+      ]
+    ],
+    "long": [
+      [
+        "我接上了千星城的民用广播。这里有人每天都在报时，声音压得很低。",
+        "让他说完吧。想到窗后还有人等着听，我就希望钟一直走下去。"
+      ],
+      [
+        "塔楼之间原来有不少空中步道。我找到了一张学生画的回家路线。",
+        "地图上的路绕了点，应该是想顺道经过还能买到晚饭的地方。"
+      ],
+      [
+        "东侧塔楼顶端还在记录星历。穹顶遮住天空之后，有人照样每天上传。",
+        "他们记着星星的位置，等能看见的时候就不用重新找了。"
+      ],
+      [
+        "我收到三次很短的闪光，位置在同一扇窗后。我想回个信，可以吗？",
+        "当然。就说我们看见他们了，还在往前。"
+      ],
+      [
+        "城市地图的最后一页是空的。路出去以后，系统以前不许寻常人再往上走。",
+        "那我们自己把这一页画出来。等结束，把它还给千星城。"
+      ]
+    ]
+  },
+  "6": {
+    "short": [
+      [
+        "档案里还有很久以前的倒计时。我听了一遍，最后一秒有人忍不住笑了。",
+        "把它存下来。等以后真的重新发射了，可以一起听。"
+      ],
+      [
+        "附近有台检测器改用了旧的发射频率。我把我们藏进了它的背景噪声。",
+        "明白。我先穿过去，你等我的回话。"
+      ]
+    ],
+    "long": [
+      [
+        "旧广播还在按班表报发射窗口。我顺着它找到了几张撤离前的手写名单。",
+        "那些人应该都记得第一次看火箭升起来。整座基地都在震，谁也舍不得走。"
+      ],
+      [
+        "一台望远镜还停在最后一次观测的角度。时间戳就在极光亮起来之前。",
+        "那时它一定看得很远。等穹顶熄灭，把它再打开一次吧。"
+      ],
+      [
+        "我从雷达里分出了一条民用呼救频段。坐标都往同一个方向去了。",
+        "我会记住那边。等有人来修复这里，先带他们找到那些坐标。"
+      ],
+      [
+        "你经过发射架时，读数会再抬一次。我只盯它的回扫窗口，你只管看路呀。",
+        "收到。旧设施还能给人指路，也算留下了点好东西。"
+      ],
+      [
+        "刚才有一段倒计时从头开始播了。它还是在说十、九、八。",
+        "让它数下去。以后发射再开始时，我们就能说，终于等到了。"
+      ]
+    ]
+  },
+  "8": {
+    "short": [
+      [
+        "屏幕上有两个你的坐标。只有一个会在我叫你时回话。",
+        "一直叫我的名字。哪怕前面的光变了，我也分得出你的声音。"
+      ],
+      [
+        "旧频率还有一点回声。连接灯亮了以后，我会给你报一次时间。",
+        "好。听见你的时间和仪表对上，我就知道我们还在一起。"
+      ]
+    ],
+    "long": [
+      [
+        "我听见另一条频道在学我说话。等它念到你的名字，我会比它先报时。",
+        "好。我记得你的语气。它重复得再像，也总少一点什么。"
+      ],
+      [
+        "仪表里那串时间在倒走。我这里的本地表还没受影响，要我替你数一遍吗？",
+        "数给我听吧。前面什么都在变，至少这一秒得像真的。"
+      ],
+      [
+        "回传画面里有座我们见过的风车，叶片的影子却投向了光源。",
+        "我看见了。那条影子不可信。前面的路有实在的边缘，我跟着走。"
+      ],
+      [
+        "接收器又把云层拼成了旧城市。我在原图里找到了同样的亮点。",
+        "把原图留着。我想知道，等咱们穿出去，它能不能和眼前的天空再对上。"
+      ],
+      [
+        "新的密钥到手之后，我会从远端校对一遍。听见我正常呼叫，你就继续走。",
+        "明白。等我能在路上看见正常的光，就给你回话。"
+      ]
+    ]
+  },
+  "5": {
+    "short": [
+      [
+        "我刚把一路传回来的路标排好了。你从城里出来时，第一盏灯还亮着。",
+        "我记得。那时候有你报路，我没让自己往回看。"
+      ],
+      [
+        "要塞的供电曲线在抬高。接下来如果听见我没说完的话，先把弯开过去。",
+        "好。我已经认识这一路上的声音了。下一次你呼叫，我就回你。"
+      ],
+      [
+        "我把从这里回原野的路线也存好了。等结束，我们就顺着它回去呀。",
+        "我会记住。先把这里的红灯熄掉，再去看天亮。"
+      ]
+    ],
+    "long": [
+      [
+        "我还留着你出城时传来的第一秒录音。电台里全是噪声，我只能听见你说收到。",
+        "其实我那时也紧张得厉害。你问前路通不通，我就知道还有人等着我过去。"
+      ],
+      [
+        "以前我只在图上看过风车叶片的长度。那天隔着头盔听见它转，才明白风有多近。",
+        "它们等我们回来，应该还在转吧。到时别急着看图，先听一会儿。"
+      ],
+      [
+        "一会儿越接近核心，可能越听不清我的话。你别催电台，我会把最重要的先说。",
+        "明白。你也答应我，听不见回话的时候，就把视线留在回家的路上。"
+      ],
+      [
+        "那份拦截记录写着“未经许可的前进”。我把这一行和我们的路线存到了一起。",
+        "留着吧。以后有人问这条路怎么打开的，我们应该把事情说清楚。"
+      ],
+      [
+        "我看了一眼城里的天文钟。离日出还有一会儿，够你把剩下这段走完呀。",
+        "好。今天那些窗帘可以早点拉开。外面会有真的晨光。"
+      ],
+      [
+        "在你看见核心之前，我会留在线上。再往前，我就得把频道给你腾出来了。",
+        "我懂。剩下的路我会自己开。我们该说的话，等风车下再说。"
+      ]
+    ]
+  },
+  "7": {
+    "short": [
+      [
+        "我刚才好像又听见风车了。这里连声音都替我们记着呀。",
+        "是啊。我先沿着这点声音开，等它慢慢变成早晨。"
+      ],
+      [
+        "我们马上就能把车停下来歇一会儿。你想先去哪？",
+        "找个能看见天光的地方。等你来了，我再关掉电台。"
+      ]
+    ],
+    "long": [
+      [
+        "城里的灯、冰层上的光，还有原野里的风，都跟着这条路走到这里了。",
+        "以前我总想着下一道弯。有些景色，直到现在才来得及想一遍。"
+      ],
+      [
+        "如果我们真的回到原野，我想带上你车里那卷电台录音。",
+        "带上吧。城里重新开门的那一天，可以放给大家听。"
+      ],
+      [
+        "有时候我在远端听着你换挡，猜不出路上是什么光。现在我也好像看见了。",
+        "嗯。天快亮时，路上那些细小的东西就会一点点显出来。"
+      ],
+      [
+        "你不用急着回应我。等最后一段静下去，我还会在频道里呀。",
+        "我知道。哪怕发动机停下来，也能听见你。"
+      ],
+      [
+        "等回家了，我想把那张一路画到穹顶的地图摊开，在每一处写上名字。",
+        "把我们还没去过的路也留下。醒来以后，还有时间慢慢走。"
+      ]
+    ]
+  }
+};
+
+function expandRadio(opening,original,additions) {
+  const program=opening.slice();
+  const pairs=Math.floor(original.length/2);
+  // Insert a new exchange only after a complete old exchange, keeping
+  // the old speakers, order and closing line.
+  const slots=pairs+original.length%2;
+  for(let i=0;i<slots;i++) {
+    const before=Math.floor(i*additions.length/slots);
+    const after=Math.floor((i+1)*additions.length/slots);
+    for(let j=before;j<after;j++) program.push(...additions[j]);
+    if(i<pairs)program.push(original[i*2],original[i*2+1]);
+  }
+  if(original.length%2)program.push(original[original.length-1]);
+  return program;
+}
+
+const radioPrograms={short:{},long:{}};
+for(const mode of ["short","long"]){
+  for(const index in radioOpening){
+    radioPrograms[mode][index]=expandRadio(radioOpening[index],mainlineDialogues[index],radioAdditions[index][mode]);
+  }
+  radioPrograms[mode][5]=expandRadio(fortressOpening[mode],fortressRadio[mode].flat(),radioAdditions[5][mode]);
+}
+
+function radioSecondsLeft(elapsed,end) {
+  if(track.index===errorWorld){
+    const clock=sound?.errorClock?.();
+    return clock ? (clock.duration-clock.position)/(run.speedScale||1) : errorMusicDuration-elapsed;
+  }
+  const mean=run.s/Math.max(12,elapsed);
+  return (end-run.s)/Math.max(48,run.speed*.92,mean);
+}
+
+function playRadioProgram(panel,radio,program,sinceStart,secondsLeft,{short=false,fortress=false,rift=false}={}){
+  const first=radio.index+1;
+  if(first<program.length && sinceStart>=radio.nextAt){
+    radio.index=first;
+    radio.startedAt=sinceStart;
+    const words=program[first].length;
+    const readTime=clamp(2.4+(words-13)*.055,2.45,4.65);
+    const budget=secondsLeft/(program.length-first);
+    const opening=first<4;
+    const minimum=opening && fortress ? 3.5 : 1.9;
+    const hold=opening && fortress ? 3.5 : readTime;
+    radio.duration=clamp(budget,minimum,hold);
+    const gap=opening ? .17 : clamp((budget-radio.duration)*.72,.17,short ? 1.35 : 3.6);
+    radio.nextAt=sinceStart+radio.duration+gap;
+  }
+  const partner=radio.index%2===0;
+  showRadioLine(panel,program[radio.index],partner,sinceStart-radio.startedAt,radio.duration,rift && partner && radio.index>=4 && radio.index%4===0);
+}
+
 function updateFortressRadio(panel) {
   const {s,elapsed,core}=run;
-  const firstPillar=core.pillars[0].s;
-  const radio=run.fortressRadio ??= {next:0,startedAt:-Infinity,active:null,finalAt:null};
-  const exchanges=track.short ? fortressRadio.short : fortressRadio.long;
-  const opening=track.short ? fortressOpening.short : fortressOpening.long;
-  const openingLineDuration=3.5;
-  const openingIndex=Math.floor((elapsed-12)/openingLineDuration);
-  let message;
-  let isPartner=true;
-  let age;
-  let duration;
-  if(radio.finalAt===null && firstPillar-s<=350) radio.finalAt=elapsed;
+  const approach=core.pillars[0].s-350;
+  const radio=run.fortressRadio ??= {index:-1,startedAt:0,duration:0,nextAt:12,finalAt:null};
+  if(radio.finalAt===null && s>=approach) radio.finalAt=elapsed;
   if(radio.finalAt!==null) {
     const sighting=elapsed-radio.finalAt;
     const farewell=sighting>=.9;
-    message=track.short
+    const message=track.short
       ? farewell ? raceText("剩下的路就交给你啦。再见，车手，风车下见。") : raceText("看见了，前面就是核心机关！")
       : farewell ? raceText("谢谢你陪我走了这么远。再见啦，车手……天亮后，风车下面见。") : raceText("我看到核心机关了！就在红光的正中央。");
-    age=farewell ? sighting-.9 : sighting;
-    duration=farewell ? 4.5 : .9;
-  } else if(openingIndex<opening.length) {
-    message=opening[openingIndex];
-    isPartner=openingIndex%2===0;
-    age=(elapsed-12)%openingLineDuration;
-    duration=openingLineDuration;
-  } else {
-    const fraction=radio.next/exchanges.length;
-    if(radio.next<exchanges.length && s>=fraction*(firstPillar-350) &&
-      elapsed-radio.startedAt>=13) {
-      radio.active=exchanges[radio.next++];
-      radio.startedAt=elapsed;
-    }
-    const exchangeAge=elapsed-radio.startedAt;
-    const replyAt=radio.next%2===0 ? 6 : 7;
-    isPartner=exchangeAge<replyAt;
-    age=isPartner ? exchangeAge : exchangeAge-replyAt;
-    duration=4;
-    message=radio.active?.[isPartner ? 0 : 1];
+    showRadioLine(panel,message,true,farewell ? sighting-.9 : sighting,farewell ? 4.5 : .9);
+    return;
   }
-  showRadioLine(panel,message,isPartner,age,duration);
+  const mode=track.short ? "short" : "long";
+  playRadioProgram(panel,radio,radioPrograms[mode][5],elapsed,radioSecondsLeft(elapsed,approach),{short:track.short,fortress:true});
 }
 
 function showRadioLine(panel,message,isPartner,age,duration,interference=false) {
@@ -12220,14 +12565,13 @@ function updateMainlineDialogue() {
     return;
   }
   if(run.stageDialogue?.course!==track) {
-    run.stageDialogue={course:track,index:-1,startedAt:-Infinity};
+    run.stageDialogue={course:track,index:-1,startedAt:0,duration:0,nextAt:12};
   }
   const dialogue=run.stageDialogue;
   const elapsed=run.elapsed;
   const progress=track.index===errorWorld ? errorProgress() : run.s/track.length;
   if(track.index===errorWorld && dialogue.connectionAt===undefined && progress>=.5) {
     dialogue.connectionAt=elapsed;
-    dialogue.startedAt+=3.5;
   }
   if(dialogue.connectionAt!==undefined && elapsed-dialogue.connectionAt<3.5) {
     panel.hidden=false;
@@ -12239,22 +12583,13 @@ function updateMainlineDialogue() {
     el("stage-dialogue-text").textContent=raceText("正在夺回密钥掌控权，开始建立连接......");
     return;
   }
-  const opening=radioOpening[track.index];
-  const openingIndex=Math.floor((elapsed-12)/3.5);
-  if(openingIndex<opening.length) {
-    showRadioLine(panel,opening[openingIndex],openingIndex%2===0,(elapsed-12)%3.5,3.5);
-    return;
-  }
-  const next=dialogue.index+1;
-  const wait=dialogue.index%2===0 ? 6 : 8;
-  if(next<lines.length && elapsed-dialogue.startedAt>=wait &&
-    progress>=Math.floor(next/2)*.105) {
-    dialogue.index=next;
-    dialogue.startedAt=elapsed;
-  }
-  const partner=dialogue.index%2===0;
-  const interference=track.index===errorWorld && partner && dialogue.index%4===0;
-  showRadioLine(panel,lines[dialogue.index],partner,elapsed-dialogue.startedAt,4.5,interference);
+  const short=track.short || track.index===errorWorld && run.shortMainline;
+  const mode=short ? "short" : "long";
+  // The connection status takes the channel for 3.5s, then the same
+  // conversation resumes in sequence. Keep its clock paused meanwhile.
+  const onAir=elapsed-(dialogue.connectionAt===undefined ? 0 : 3.5);
+  playRadioProgram(panel,dialogue,radioPrograms[mode][track.index],onAir,
+    radioSecondsLeft(elapsed,track.length),{short,rift:track.index===errorWorld});
 }
 
 const mainlineAchievements={

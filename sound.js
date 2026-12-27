@@ -19,25 +19,32 @@ const raceSound = (() => {
   const courseMusic=[
     {index:4,media:new window.Audio("space-music.mp3"),volume:.50,loop:true,playing:false},
     {index:2,media:new window.Audio("deep-sea-music.mp3"),volume:.50,loop:true,playing:false},
-    {index:5,media:new window.Audio("fortress-music.mp3"),volume:.48,loop:true,playing:false},
-    {index:0,media:new window.Audio("city-music.mp3"),volume:.50,loop:true,playing:false},
-    {index:1,media:new window.Audio("windmill-music.mp3"),volume:.50,loop:true,playing:false},
+    {index:5,media:new window.Audio("fortress-music.mp3?v=d1a6e18adf"),volume:.48,loop:true,playing:false,softFade:true},
+    {index:0,media:new window.Audio("neon-city-race.mp3?v=b2ec9fcd3f"),volume:.50,loop:true,playing:false,softFade:true},
+    {index:"practice",media:new window.Audio("city-music.mp3"),volume:.50,loop:true,playing:false},
+    {index:1,media:new window.Audio("windmill-music.mp3?v=fc66e4e082"),volume:.50,loop:true,playing:false,softFade:true},
     {index:3,media:new window.Audio("glacier-music.mp3"),volume:.58,loop:true,playing:false},
     {index:8,media:new window.Audio("lost-time.mp3"),volume:.56,loop:false,playing:false},
     {index:6,media:new window.Audio("launch-music.mp3"),volume:.50,loop:false,playing:false}
   ];
-  for(const {media,loop} of courseMusic) {
-    media.preload="auto";
+  for(const {media,loop,softFade} of courseMusic) {
+    media.preload=softFade ? "metadata" : "auto";
     media.loop=loop;
     media.volume=0;
   }
   let musicLevel=1;
+  function courseMusicLevel(soundtrack) {
+    const gain=soundtrack.envelope||0;
+    if(!soundtrack.softFade)return gain*musicLevel;
+    const progress=gain/soundtrack.volume;
+    return musicLevel*gain*progress*(3-2*progress);
+  }
   function setMusicVolume(fraction) {
     if(!Number.isFinite(fraction))return;
     // 80% preserves the authored mix and leaves room to turn it up.
     musicLevel=Math.max(0,Math.min(1,fraction))/.8;
     homeMusic.volume=mainlineMusic.volume=.36*musicLevel;
-    for(const track of courseMusic) track.media.volume=(track.envelope||0)*musicLevel;
+    for(const track of courseMusic) track.media.volume=courseMusicLevel(track);
     const ending=document.getElementById("ending-music");
     if(ending) ending.volume=Math.min(1,musicLevel);
   }
@@ -386,7 +393,7 @@ const raceSound = (() => {
   function update(course,next,run,state,dt=0) {
     const racing=state==="race";
     const transition=run.transition;
-    const soundtrackIndex=course.chapterTwo ? -1 : course.index>=9 ? 0 : course.index;
+    const soundtrackIndex=run.practice ? "practice" : course.chapterTwo ? -1 : course.index>=9 ? 0 : course.index;
     const leaving=transition && transition.kind!=="fortressIntro";
     const outgoing=courseMusic.some(track=>track.index!==soundtrackIndex && track.envelope>0);
     for(const soundtrack of courseMusic) {
@@ -403,7 +410,7 @@ const raceSound = (() => {
       const envelope=wanted ? Math.min(volume,previous+volume*dt/1.1) :
         Math.max(0,previous-volume*dt/1.45);
       soundtrack.envelope=envelope;
-      const level=envelope*musicLevel;
+      const level=courseMusicLevel(soundtrack);
       if(media.volume!==level) media.volume=level;
       const playing=wanted || (soundtrack.playing && envelope>0);
       if(playing && !soundtrack.playing && !media.ended) {
